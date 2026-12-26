@@ -38,14 +38,15 @@ pub(crate) use notice::{pointer_on_tip, repaint_tip};
 pub(crate) use overflow::{choose_shown, fly_over, fly_px, fly_refresh, fly_toggle};
 #[cfg(test)]
 pub(crate) use overflow::{dedup_tray_entries, fly_dimensions};
+pub(crate) use crate::status::group::{tip_text, vol_tip};
 pub(crate) use tip_wnd::tip_proc;
 pub(crate) use vol_osd::{TIP_EX_STYLE, request_vol_osd, show_vol_osd};
 use vol_osd::{OsdKind, set_tip_transparent, show_brightness_osd, show_osd_pill, tip_font};
 #[cfg(test)]
 use vol_osd::{OSD_SWP_FLAGS, tip_ex_style_for_osd, vol_osd_fill_width, vol_osd_glyph, vol_osd_pos};
 
-/// Tooltip text of a bar element ("" = none).
-pub(super) unsafe fn tip_text(h: i32) -> String {
+/// Tooltip text of one bar icon ("" = none); status::group::tip_text joins those of the system button.
+pub(super) unsafe fn item_tip(h: i32) -> String {
     match h {
         TOOLS => t!("Инструменты", "Tools", ar: "الأدوات", tw: "工具", uk: "Інструменти", es: "Herramientas", fr: "Outils", de: "Tools", tr: "Araçlar").into(),
         SEARCH => t!("Поиск", "Search", ar: "البحث", ja: "検索", pt: "Pesquisar", de: "Suchen", fr: "Rechercher", tr: "Ara", ko: "검색", tw: "搜尋", zh: "搜索", es: "Buscar", uk: "Пошук").into(),
@@ -94,14 +95,6 @@ pub(super) unsafe fn tip_text(h: i32) -> String {
             }
         }
         _ => String::new(),
-    }
-}
-
-pub(super) fn vol_tip() -> String {
-    match VOL.get() {
-        (v, false) if v >= 0 => tf!("Громкость {v}%", "Volume {v}%", ar: "مستوى الصوت {v}%", ja: "音量 {v}%", pt: "Volume {v}%", de: "Lautstärke {v} %", fr: "Volume {v}\u{00A0}%", tr: "Ses %{v}", ko: "볼륨 {v}%", tw: "音量 {v}%", zh: "音量 {v}%", es: "Volumen {v}%", uk: "Гучність {v}%"),
-        (_, true) => t!("Без звука", "Muted", ar: "مكتوم", ja: "ミュート", pt: "Sem som", de: "Stumm", fr: "Muet", tr: "Sessiz", ko: "음소거", tw: "已靜音", zh: "已静音", es: "Silenciado", uk: "Без звуку").into(),
-        _ => t!("Громкость", "Volume", ar: "مستوى الصوت", ja: "音量", pt: "Volume", de: "Lautstärke", fr: "Volume", tr: "Ses", ko: "볼륨", tw: "音量", zh: "音量", es: "Volumen", uk: "Гучність").into(),
     }
 }
 

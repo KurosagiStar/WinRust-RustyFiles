@@ -246,7 +246,7 @@ pub fn bar_settings_msg() -> u32 {
 mod tests {
     use super::*;
     use super::backdrop::hash;
-    use super::bar::valid_icon_size;
+    use super::bar::{valid_bar_size, valid_icon_size};
     use super::fonts::{message_face, parse_font_substitute, set_custom_ui_font_in};
     use super::storage::{is_writable_in, keep_tmp_on_replace_error, split_atomic_target, write_file_in};
     use super::themes::{b64url_decode, b64url_encode};
@@ -383,6 +383,12 @@ mod tests {
         assert_eq!(Side::Top.name(), "top");
         assert_eq!(Side::parse(""), Side::Bottom);
         assert_eq!(Side::parse("unknown"), Side::Bottom);
+    }
+
+    #[test]
+    fn the_former_large_bar_is_normal() {
+        assert_eq!([0, 1, 2, 3, 4].map(valid_bar_size), [Some(0), Some(1), Some(1), Some(3), None]);
+        assert!(BAR_SIZES.iter().all(|&v| valid_bar_size(v) == Some(v)));
     }
 
     #[test]

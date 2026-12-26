@@ -151,7 +151,7 @@ pub(super) fn run() {
                     fly::preview_type(&q); // as if this had been typed into the search
                 }
             } else {
-                fly::toggle(match p.as_str() { "wifi" => fly::Kind::Wifi, "bt" => fly::Kind::Bt, _ => fly::Kind::Quick });
+                fly::toggle(match p.as_str() { "wifi" => fly::Kind::Wifi, "bt" => fly::Kind::Bt, "sound" => fly::Kind::Sound, _ => fly::Kind::Quick });
             }
             let mut msg: MSG = zeroed();
             while winrust_common::msg::next(&mut msg) {

@@ -3,6 +3,7 @@
 
 mod pages;
 use pages::*;
+pub(super) use pages::system_sounds;
 mod mac;
 use mac::*;
 pub(crate) mod win7;
@@ -17,11 +18,6 @@ pub(super) unsafe fn surface(dc: HDC, rc: RECT, base: u32, rad: i32) {
     }
     fill(dc, rc, if light { mix(pal().bg, pal().line, 0.9) } else { mix(base, pal().text, 0.07) }, rad);
     fill(dc, RECT { left: rc.left + 1, top: rc.top + 1, right: rc.right - 1, bottom: rc.bottom - 1 }, base, (rad - 2).max(0));
-}
-
-/// The hairline edge of a card: the light style draws a line, the dark one lifts the base a little.
-pub(super) fn edge(base: u32) -> u32 {
-    if style().light() { mix(pal().bg, pal().line, 0.9) } else { mix(base, pal().text, 0.07) }
 }
 
 /// A raised rounded surface with an explicit edge: the tiles of the quick panel turn their edge accent-coloured
@@ -156,7 +152,7 @@ pub(super) unsafe fn paint(hw: HWND, k: Kind) {
     if k != Kind::Cal { winrust_common::dwrite::begin_text_frame(dc, cr.right, cr.bottom); }
     match k {
         Kind::Quick if crate::mac() => mac_quick(dc, w, h, &hot, [f_txt, f_small, f_glyph, f_gs, f_semi]),
-        Kind::Quick => paint_quick(dc, k, w, h, f_txt, f_small, f_glyph, f_semi, f_gs, f_tiny),
+        Kind::Quick => paint_quick(dc, k, [f_small, f_glyph, f_semi, f_gs]),
         Kind::Cal => {
             winrust_common::dwrite::begin_text_frame(dc, cr.right, cr.bottom);
             paint_cal(dc, w, f_txt, f_small, f_glyph, f_title, f_semi, f_gs, f_label, f_tiny);
@@ -165,6 +161,7 @@ pub(super) unsafe fn paint(hw: HWND, k: Kind) {
         }
         Kind::Wifi => paint_wifi(dc, k, w, f_txt, f_small, f_glyph, f_title, f_semi, f_gs),
         Kind::Bt => paint_bt(dc, k, w, f_txt, f_small, f_glyph, f_title, f_semi, f_gs),
+        Kind::Sound => paint_sound(dc, k, w, Fonts { txt: f_txt, small: f_small, glyph: f_glyph, title: f_title, semi: f_semi, gs: f_gs }),
         Kind::Menu => paint_menu(dc, k, w, f_txt, f_small, f_glyph, f_title, f_semi, f_gs),
         Kind::Tools => paint_tools(dc, w, h, f_glyph),
         Kind::Start if crate::start_win7() => paint_start_win7(dc, k, w, h, f_txt, f_small, f_glyph, f_semi, f_title),
@@ -212,7 +209,7 @@ pub(super) unsafe fn menu_heads(dc: HDC, f_small: HFONT, line: u32) {
     });
 }
 
-/// A slider: a thick rounded track filled in the accent up to `frac`, and a white knob with a soft shadow.
+/// A slider: a thin rounded track filled in the accent up to `frac`, and a round knob.
 /// What the nine tiles show now: the Wi-Fi signal (-1: not connected), which are switched on, and of each its icon,
 /// name and state line.
 unsafe fn tile_faces() -> (i32, [bool; TILES as usize], [(&'static str, String, String); TILES as usize]) {
@@ -243,31 +240,34 @@ unsafe fn tile_faces() -> (i32, [bool; TILES as usize], [(&'static str, String, 
         [false, false] => t!("Тёмный", "Dark", ar: "داكن", zh: "深色", tw: "深色", ja: "ダーク", pt: "Escuro", cs: "Tmavý", es: "Oscuro", de: "Dunkel", fr: "Sombre", tr: "Koyu", ko: "다크", uk: "Темний"),
         _ => t!("Особый", "Custom", ar: "مخصص", zh: "自定义", tw: "自訂", ja: "カスタム", pt: "Personalizado", cs: "Vlastní", es: "Personalizado", de: "Benutzerdefiniert", fr: "Personnalisé", tr: "Özel", ko: "사용자 지정", uk: "Настроюваний"),
     };
+    let names = tile_names::names();
     let tiles = [
-        ("\u{E701}", "Wi‑Fi".to_string(), wsub),
-        ("\u{E702}", t!("Bluetooth", "Bluetooth", ar: "Bluetooth", ja: "Bluetooth", pt: "Bluetooth", zh: "蓝牙", es: "Bluetooth", tw: "藍牙", uk: "Bluetooth").to_string(), bt_sub),
-        ("\u{E709}", t!("Авиарежим", "Airplane mode", ar: "وضع الطيران", ja: "機内モード", pt: "Modo avião", zh: "飞行模式", es: "Modo avión", de: "Flugzeugmodus", fr: "Mode avion", tr: "Uçak modu", tw: "飛航模式", uk: "Режим польоту").to_string(), onoff(air)),
-        ("\u{E776}", t!("Спец. возможности", "Accessibility", ar: "إمكانية الوصول", ja: "アクセシビリティ", pt: "Acessibilidade", zh: "辅助功能", es: "Accesibilidad", de: "Barrierefreiheit", fr: "Accessibilité", tr: "Erişilebilirlik", tw: "協助工具", uk: "Спец. можливості").to_string(), onoff(Some(acc))),
-        ("\u{E945}", t!("Экономия энергии", "Energy saver", ar: "موفّر الطاقة", ja: "省エネ", pt: "Economia de energia", zh: "节能模式", es: "Modo ahorro", de: "Energiesparmodus", fr: "Économiseur d’énergie", tr: "Enerji tasarrufu", tw: "省電模式", uk: "Енергозбереження").to_string(), onoff(Some(eco))),
-        ("\u{E7F0}", t!("Субтитры", "Live captions", ar: "التسميات التوضيحية المباشرة", ja: "ライブ キャプション", pt: "Legendas ao vivo", zh: "实时字幕", es: "Subtítulos", de: "Live-Untertitel", fr: "Sous-titres en direct", tr: "Canlı altyazılar", tw: "即時字幕", uk: "Субтитри наживо").to_string(), String::new()),
-        ("\u{E704}", t!("Точка доступа", "Mobile hotspot", ar: "نقطة اتصال محمولة", ja: "モバイル ホットスポット", pt: "Hotspot móvel", zh: "移动热点", es: "Zona Wi-Fi", de: "Mobiler Hotspot", fr: "Point d’accès mobile", tr: "Mobil erişim noktası", tw: "行動熱點", uk: "Мобільна точка доступу").to_string(), onoff(hot)),
-        ("\u{E708}", t!("Ночной свет", "Night light", ar: "الإضاءة الليلية", ja: "夜間モード", pt: "Luz noturna", zh: "去蓝光模式", cs: "Noční osvětlení", es: "Luz nocturna", de: "Nachtlicht", fr: "Éclairage nocturne", tr: "Gece ışığı", tw: "夜間光線", ko: "야간 모드", uk: "Нічне світло").to_string(), if night == Some(true) && night_k > 0 { format!("{night_k} K") } else { onoff(night) }),
-        ("\u{E7F4}", t!("Проецировать", "Project", ar: "العرض", ja: "表示", pt: "Projetar", zh: "投影", es: "Proyectar", de: "Projizieren", fr: "Projeter", tr: "Yansıt", tw: "投影", uk: "Проєктувати").to_string(), String::new()),
-        ("\u{E705}", "VPN".to_string(), vpn_sub),
-        ("\u{E793}", t!("Режим Windows", "Windows mode", ar: "وضع Windows", zh: "深浅色模式", tw: "深淺色模式", ja: "Windows のモード", pt: "Modo do Windows", cs: "Režim Windows", es: "Modo de Windows", de: "Windows-Modus", fr: "Mode Windows", tr: "Windows modu", ko: "Windows 모드", uk: "Режим Windows").to_string(), mode.to_string()),
-        ("\u{E7ED}", t!("Не беспокоить", "Do not disturb", ar: "عدم الإزعاج", ja: "応答不可", pt: "Não incomodar", zh: "勿扰", cs: "Nerušit", es: "No molestar", de: "Nicht stören", fr: "Ne pas déranger", tr: "Rahatsız etmeyin", tw: "勿擾模式", ko: "방해 금지", uk: "Не турбувати").to_string(), onoff(Some(crate::quiet::on()))),
+        ("\u{E701}", names[0].to_string(), wsub),
+        ("\u{E702}", names[1].to_string(), bt_sub),
+        ("\u{E709}", names[2].to_string(), onoff(air)),
+        ("\u{E776}", names[3].to_string(), onoff(Some(acc))),
+        ("\u{E945}", names[4].to_string(), onoff(Some(eco))),
+        ("\u{E7F0}", names[5].to_string(), String::new()),
+        ("\u{E704}", names[6].to_string(), onoff(hot)),
+        ("\u{E708}", names[7].to_string(), if night == Some(true) && night_k > 0 { format!("{night_k} K") } else { onoff(night) }),
+        ("\u{E7F4}", names[8].to_string(), String::new()),
+        ("\u{E705}", names[9].to_string(), vpn_sub),
+        ("\u{E793}", names[10].to_string(), mode.to_string()),
+        ("\u{E7ED}", names[11].to_string(), onoff(Some(crate::quiet::on()))),
     ];
     (q, states, tiles)
 }
 
 unsafe fn track(dc: HDC, rc: RECT, frac: f32) {
-    let (l, rr, m, th) = (rc.left + sc(10), rc.right - sc(10 + SL_PCT_W), (rc.top + rc.bottom) / 2, sc(3));
-    fill(dc, RECT { left: l, top: m - th, right: rr, bottom: m + th }, mix(card(), pal().text, 0.12), 2 * th);
+    let (l, rr, m, th) = (rc.left + sc(10), rc.right - sc(10 + SL_PCT_W), (rc.top + rc.bottom) / 2, sc(2));
+    fill(dc, RECT { left: l, top: m - th, right: rr, bottom: m + th }, mix(pal().bg, pal().text, 0.28), 2 * th);
     let x = l + ((rr - l) as f32 * frac.clamp(0.0, 1.0)) as i32;
     fill(dc, RECT { left: l, top: m - th, right: x.max(l + 2 * th), bottom: m + th }, pal().accent, 2 * th);
-    let kr = sc(10);
-    fill(dc, RECT { left: x - kr - 1, top: m - kr, right: x + kr + 1, bottom: m + kr + sc(2) }, mix(card(), 0, 0.22), 2 * kr + 2);
-    fill(dc, RECT { left: x - kr, top: m - kr, right: x + kr, bottom: m + kr }, if style().light() { rgb(255, 255, 255) } else { mix(pal().text, card(), 0.04) }, 2 * kr);
+    // the knob: the accent in a ring of the panel's own colour
+    let knob = |half: i32, c: u32| fill(dc, RECT { left: x - half, top: m - half, right: x + half, bottom: m + half }, c, 2 * half);
+    knob(sc(10), mix(pal().bg, pal().text, 0.18));
+    knob(sc(10) - 1, if style().light() { rgb(255, 255, 255) } else { mix(pal().bg, pal().text, 0.08) });
+    knob(sc(5), pal().accent);
 }
 
 /// Corner radius of a panel of glass: menus are tighter, like a Mac's.

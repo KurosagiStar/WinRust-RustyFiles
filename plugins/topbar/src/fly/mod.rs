@@ -10,12 +10,19 @@ mod cal_wheel;
 mod calendar;
 mod quick_time;
 mod tiles;
+mod grid;
+mod tile_names;
+mod tile_pick;
 pub(crate) mod menus; // the bar's right-click menu; its labels are shown in the settings' Bar menu page too
 mod admin;
 mod uninstall;
 pub(super) use admin::{Launcher, start_admin_key};
 pub(crate) use admin::diff_user_label;
 mod draw;
+mod flip;
+mod page;
+mod sound;
+use flip::flip_layout;
 pub(crate) use draw::win7;
 mod hover;
 mod ime;
@@ -81,6 +88,7 @@ pub enum Kind {
     Quick,
     Wifi,
     Bt,
+    Sound, // where the sound goes, and the volume of each app
     Cal,
     Start,
     Menu, // right-click menu of the bar
@@ -91,6 +99,7 @@ pub enum Kind {
 enum Act {
     VolSlide,
     Outputs,
+    TilesEdit, // the pencil at the foot of the quick settings: which switches to show
     Mixer, // the button after the volume slider: Windows' volume mixer, one slider per app
     BrightSlide,
     Mute,
@@ -102,6 +111,12 @@ enum Act {
     VpnApp,  // the VPN tile's corner button: Mullvad's window, else Windows' VPN page
     VpnQuit, // the VPN tile's cross: closes Mullvad and its service while the VPN is off
     BtMore,
+    Back, // from a page back to the quick settings it was opened from
+    PassGo, // the buttons under the password of a network
+    PassNo,
+    SoundOut(usize),
+    AppVol(usize), // the slider of an app on the sound page
+    AppMute(usize),
     BtSwitch,
     BtScan,
     BtDev(usize),
@@ -197,20 +212,6 @@ const GRID_H: i32 = 82;
 const GROUP: &str = "group:";
 static OPEN_GROUP: Mutex<String> = Mutex::new(String::new());
 
-const EN_CHARS: [char; 33] = [
-    'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '[', ']', 'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', '\'', 'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '`',
-];
-const RU_CHARS: [char; 33] = [
-    'й', 'ц', 'у', 'к', 'е', 'н', 'г', 'ш', 'щ', 'з', 'х', 'ъ', 'ф', 'ы', 'в', 'а', 'п', 'р', 'о', 'л', 'д', 'ж', 'э', 'я', 'ч', 'с', 'м', 'и', 'т', 'ь', 'б', 'ю', 'ё',
-];
-
-/// The same keys typed in the other layout: "сркщьу" -> "chrome", "ntktuhfv" -> "телеграм".
-fn flip_layout(q: &str) -> String {
-    q.chars()
-        .map(|c| EN_CHARS.iter().position(|&x| x == c).map(|i| RU_CHARS[i]).or_else(|| RU_CHARS.iter().position(|&x| x == c).map(|i| EN_CHARS[i])).unwrap_or(c))
-        .collect()
-}
-
 // ---------- apps pinned to the Start panel (empty at first; added from right-click menus) ----------
 
 static PIN_LAYOUT: Mutex<crate::start_pins::PinLayout> = Mutex::new(crate::start_pins::PinLayout { items: Vec::new() });
@@ -220,7 +221,7 @@ fn wstr(w: &[u16]) -> String {
 }
 
 pub fn is_open(k: Kind) -> bool {
-    FLY.get() == Some(k)
+    FLY.get().map(page::root) == Some(k)
 }
 
 /// The panel or menu that is open.

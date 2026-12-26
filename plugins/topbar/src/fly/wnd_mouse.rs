@@ -56,8 +56,8 @@ pub(super) unsafe fn on_mouse(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kin
                 }
             }
             if DRAG.get() != 0 {
-                let want = if DRAG.get() == 1 { Act::VolSlide } else { Act::BrightSlide };
-                let changed = rects(k).into_iter().find(|(_, a)| *a == want).is_some_and(|(rc, a)| slide(a, x, rc));
+                let want = match DRAG.get() { 1 => Act::VolSlide, 2 => Act::BrightSlide, _ => Act::AppVol(sound::HELD.get()) };
+                let changed = rects(k).into_iter().find(|(_, a)| *a == want).is_some_and(|(rc, a)| if let Act::AppVol(i) = a { sound::slide(i, x, rc) } else { slide(a, x, rc) });
                 if changed {
                     InvalidateRect(hw, null(), 0);
                 }
@@ -114,6 +114,7 @@ pub(super) unsafe fn on_mouse(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kin
             }
             if FLY.get().is_some() {
                 if k == Kind::Cal && refresh_calendar() { hover_calendar(hw); }
+                page::fit(hw);
                 InvalidateRect(hw, null(), 0);
             }
         }

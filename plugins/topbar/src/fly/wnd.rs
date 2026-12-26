@@ -92,7 +92,7 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                 RECLAIM_TRIES.set(8);
                 SetTimer(hw, RECLAIM_TIMER, 15, None);
             } else {
-                DEACT.set((Some(k), now_ms()));
+                DEACT.set((Some(page::root(k)), now_ms()));
                 close();
             }
         }
@@ -120,7 +120,7 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             } else {
                 KillTimer(hw, RECLAIM_TIMER);
                 RECLAIM_TRIES.set(0);
-                DEACT.set((Some(k), now_ms()));
+                DEACT.set((Some(page::root(k)), now_ms()));
                 close();
             }
         }
@@ -145,7 +145,10 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             if k == Kind::Bt {
                 BT_READ.with_borrow_mut(ReadSlot::request);
             }
-            if matches!(k, Kind::Quick | Kind::Wifi | Kind::Bt) {
+            if k == Kind::Sound {
+                sound::READ.with_borrow_mut(ReadSlot::request);
+            }
+            if matches!(k, Kind::Quick | Kind::Wifi | Kind::Bt | Kind::Sound) {
                 deliver_reads(hw, k);
             }
             InvalidateRect(hw, null(), 0);

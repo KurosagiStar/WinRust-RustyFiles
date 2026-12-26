@@ -27,6 +27,7 @@ pub(crate) struct Dev {
     pub name: String,
     pub pct: u8,
     pub glyph: &'static str, // Segoe Fluent Icons
+    pub bt: bool, // over Bluetooth, not a receiver or a cable
 }
 
 static DEVS: Mutex<Vec<Dev>> = Mutex::new(Vec::new());
@@ -57,6 +58,12 @@ pub(crate) fn list() -> Vec<Dev> {
         return Vec::new();
     }
     DEVS.lock().map(|d| d.clone()).unwrap_or_default()
+}
+
+/// For the pictures of the tests.
+#[cfg(test)]
+pub(crate) fn pretend(devs: Vec<Dev>) {
+    *DEVS.lock().unwrap() = devs;
 }
 
 /// Clears cached devices when hidden, or wakes the polling thread so re-enabling refreshes without waiting 30 s.
@@ -210,7 +217,7 @@ fn resolve_bt_nodes(nodes: &[BtNode]) -> Vec<Dev> {
         } else {
             group.iter().map(|n| n.cod).find(|&c| c != 0).unwrap_or(0)
         };
-        out.push(Dev { glyph: glyph(cod, &name), name, pct });
+        out.push(Dev { glyph: glyph(cod, &name), name, pct, bt: true });
     }
     out
 }
@@ -286,8 +293,8 @@ mod tests {
         ];
         let devs = resolve_bt_nodes(&nodes);
         assert_eq!(devs, vec![
-            Dev { name: "LE-Will's Beats".into(), pct: 10, glyph: "\u{E7F6}" },
-            Dev { name: "MX Master 3S".into(), pct: 85, glyph: "\u{E962}" },
+            Dev { name: "LE-Will's Beats".into(), pct: 10, glyph: "\u{E7F6}", bt: true },
+            Dev { name: "MX Master 3S".into(), pct: 85, glyph: "\u{E962}", bt: true },
         ]);
     }
 
@@ -340,7 +347,7 @@ mod tests {
         let prev_devs = DEVS.lock().unwrap().clone();
         let _guard = Guard { prev_opt, prev_devs };
 
-        let sample = vec![Dev { name: "MX Master 3S".into(), pct: 80, glyph: "\u{E962}" }];
+        let sample = vec![Dev { name: "MX Master 3S".into(), pct: 80, glyph: "\u{E962}", bt: true }];
         *DEVS.lock().unwrap() = sample.clone();
 
         slot.store(0, Relaxed);

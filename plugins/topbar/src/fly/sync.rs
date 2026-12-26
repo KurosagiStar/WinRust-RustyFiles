@@ -39,6 +39,7 @@ pub(super) unsafe fn deliver_reads(hw: HWND, k: Kind) {
     let network = NET_READ.with_borrow_mut(|slot| slot.take(generation));
     let bright = BRIGHT_READ.with_borrow_mut(|slot| slot.take(generation));
     let bt_snap = BT_READ.with_borrow_mut(|slot| slot.take(generation));
+    let sounds = sound::READ.with_borrow_mut(|slot| slot.take(generation));
     let mut redraw = false;
     if k == Kind::Quick {
         if let Some(s) = quick {
@@ -90,6 +91,10 @@ pub(super) unsafe fn deliver_reads(hw: HWND, k: Kind) {
         BT_DEVS.set(snap.devs);
         redraw = true;
     }
+    if let Some(s) = sounds.filter(|_| k == Kind::Sound && DRAG.get() != 3) {
+        sound::apply(s);
+        redraw = true;
+    }
     if redraw {
         resize_state_panel(hw, k);
         InvalidateRect(hw, null(), 0);
@@ -107,6 +112,9 @@ pub(super) unsafe fn deliver_reads(hw: HWND, k: Kind) {
         if NET_READ.with_borrow_mut(|slot| slot.start(generation, move || unsafe { read_nets(scan) }, wake)) {
             SCAN_NETWORKS.set(false);
         }
+    }
+    if k == Kind::Sound {
+        sound::READ.with_borrow_mut(|slot| slot.start(generation, sound::read, wake));
     }
     if matches!(k, Kind::Bt | Kind::Quick) {
         BT_READ.with_borrow_mut(|slot| slot.start(generation, read_bt, wake));

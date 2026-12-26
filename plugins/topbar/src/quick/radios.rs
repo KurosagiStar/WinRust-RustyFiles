@@ -152,3 +152,11 @@ pub fn set_wifi(on: bool, fallback: impl FnOnce() + Send + 'static) {
     });
 }
 // ---- energy saver ----
+
+/// A PC with every radio on, or with none, for a test that draws the panel.
+#[cfg(test)]
+pub fn pretend(on: bool) {
+    WIFI_RADIO.store(if on { 1 } else { -1 }, Relaxed);
+    BT.store(if on { 1 } else { -1 }, Relaxed);
+    AIR.store(if on { 0 } else { -1 }, Relaxed);
+}

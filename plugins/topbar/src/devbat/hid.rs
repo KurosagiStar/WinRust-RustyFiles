@@ -65,7 +65,7 @@ pub(super) unsafe fn hid_devices(skip_dualsense: bool) -> Vec<Dev> {
     for (s, path) in &paths {
         if !skip_dualsense && s.contains("054c") && ["0ce6", "0df2"].iter().any(|p| s.contains(&format!("pid&{p}")) || s.contains(&format!("pid_{p}"))) {
             if let Some(pct) = unsafe { Hid::open(path).and_then(|h| read_dualsense(&h)) } {
-                out.push(Dev { name: if s.contains("0df2") { "DualSense Edge" } else { "DualSense" }.into(), pct, glyph: "\u{E7FC}" });
+                out.push(Dev { name: if s.contains("0df2") { "DualSense Edge" } else { "DualSense" }.into(), pct, glyph: "\u{E7FC}", bt: false });
             }
         }
         // the receiver's HID++ pair: short reports (0x10) go out on Col01, the long answers (0x11) come back on Col02
@@ -79,7 +79,7 @@ pub(super) unsafe fn hid_devices(skip_dualsense: bool) -> Vec<Dev> {
         // shortcut: only the Arctis Nova 7 Gen 2 (1038:227E) is checked; other Arctis models answer other commands
         if s.contains("vid_1038&pid_227e&mi_03") {
             if let Some(pct) = unsafe { Hid::open(path).and_then(|h| read_arctis(&h)) } {
-                out.push(Dev { name: "Arctis Nova 7".into(), pct, glyph: "\u{E7F6}" });
+                out.push(Dev { name: "Arctis Nova 7".into(), pct, glyph: "\u{E7F6}", bt: false });
             }
         }
     }
@@ -144,7 +144,7 @@ unsafe fn logitech(short: &Hid, long: &Hid, dev: u8) -> Option<Dev> {
     });
     let name = name.filter(|n| !n.is_empty()).unwrap_or_else(|| "Logitech".into());
     let kind = info.and_then(|f| unsafe { hidpp(short, long, dev, f, 2, [0; 3]) }).map(|r| r[4]);
-    Some(Dev { glyph: logitech_glyph(kind).unwrap_or_else(|| glyph(0, &name)), name, pct })
+    Some(Dev { glyph: logitech_glyph(kind).unwrap_or_else(|| glyph(0, &name)), name, pct, bt: false })
 }
 
 /// HID++ getDeviceType: 0 keyboard, 3 mouse, 4 trackpad, 5 trackball, 8 headset, 11/12 joystick/gamepad.

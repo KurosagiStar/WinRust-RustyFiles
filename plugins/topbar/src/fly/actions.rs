@@ -90,8 +90,8 @@ pub(super) unsafe fn run_act(a: Act, rect: RECT, x: i32) {
             SetCapture(FH.get());
             slide(a, x, rect);
         }
-        Act::WifiMore => toggle_on(Kind::Wifi, second_bar()),
-        Act::BtMore => toggle_on(Kind::Bt, second_bar()),
+        Act::WifiMore => page::show(Kind::Wifi),
+        Act::BtMore => page::show(Kind::Bt),
         Act::BtSwitch => match BT_ON.get().or_else(crate::quick::bluetooth) {
             Some(on) => {
                 let next = !on;
@@ -140,6 +140,11 @@ pub(super) unsafe fn run_act(a: Act, rect: RECT, x: i32) {
             InvalidateRect(FH.get(), null(), 0);
         }
         Act::WifiSwitch => wifi_radio(!wifi_on()),
+        Act::Tile(i) if tile_pick::editing() => tile_pick::toggle(i),
+        Act::TilesEdit => {
+            tile_pick::set_editing(!tile_pick::editing());
+            resize_state_panel(FH.get(), Kind::Quick);
+        }
         Act::Tile(i) => match i {
             0 => wifi_radio(!wifi_on()),
             5 => {
@@ -250,11 +255,8 @@ pub(super) unsafe fn run_act(a: Act, rect: RECT, x: i32) {
             }
         }
         Act::Mute => toggle_mute(),
-        Act::Mixer => {
-            close();
-            open_mixer();
-        }
-        Act::Outputs => output_menu(true),
+        Act::Outputs if crate::mac() => output_menu(true),
+        Act::Mixer | Act::Outputs => page::show(Kind::Sound),
         Act::Menu(i) => pick_menu(i as usize),
         Act::MenuClose(i) => {
             close();

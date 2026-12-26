@@ -47,6 +47,11 @@ fn wifi_pass_char<FClip, FJoin>(
     }
 }
 
+/// The Connect button under the password: the same as Enter.
+pub(super) unsafe fn join_typed() {
+    PASS.with(|pass| NETS.with(|nets| wifi_pass_char(pass, nets, 13, || None, |net, p, g| wifi_join(net, p, g))));
+}
+
 /// The whole character a WM_CHAR completes: an emoji comes as two messages, one half of it in each.
 fn typed_char(unit: u16) -> Option<u32> {
     thread_local!(static FIRST: Cell<Option<u16>> = const { Cell::new(None) });
@@ -72,6 +77,12 @@ fn an_emoji_is_typed_in_two_halves() {
 pub(super) unsafe fn on_key(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kind) -> LRESULT {
     match msg {
         WM_KEYDOWN if wp as u16 == VK_ESCAPE => {
+            if k == Kind::Quick && tile_pick::editing() {
+                tile_pick::set_editing(false); // out of the choice first, the panel stays
+                resize_state_panel(hw, k);
+                InvalidateRect(hw, null(), 0);
+                return 0;
+            }
             if k == Kind::Cal && quick_time::dismiss() {
                 OVER.set(None);
             } else if k == Kind::Cal && REM_TEXT.with_borrow(|t| !t.is_empty()) {
@@ -97,10 +108,13 @@ pub(super) unsafe fn on_key(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kind)
                 reset_start_wheel();
                 SEL.set(0);
                 CHOSEN.set(false);
+            } else if page::inside() {
+                page::back(); // Esc leaves the page first, the next one closes
             } else {
                 close();
                 return 0;
             }
+            page::fit(hw);
             InvalidateRect(hw, null(), 0);
             repaint_bar();
         }
@@ -242,6 +256,7 @@ pub(super) unsafe fn on_key(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kind)
                     }
                 }
             }
+            page::fit(hw);
             InvalidateRect(hw, null(), 0);
             repaint_bar();
         }

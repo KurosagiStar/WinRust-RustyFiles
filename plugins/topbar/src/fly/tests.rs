@@ -490,15 +490,18 @@ mod tile_tests {
         let none = TileCaps { wifi: false, bluetooth: false, airplane: false, hotspot: false, vpn: false };
         let vis = visible_order(base, none);
         assert_eq!(vis, vec![3, 4, 5, 7, 8, 10, 11]);
-        assert_eq!(tile_rows_for(vis.len()), 3);
         // Reordering visible tiles preserves hidden IDs so plugging in a USB adapter restores them.
         let reordered = moved(base, 8, 3);
         assert_eq!(visible_order(reordered, none), vec![8, 3, 4, 5, 7, 10, 11]);
         assert_eq!(visible_order(reordered, TileCaps { wifi: true, bluetooth: false, airplane: true, hotspot: true, vpn: false }), vec![0, 2, 8, 3, 4, 5, 6, 7, 10, 11]);
         // the VPN tile shows only where there is a VPN to switch
         assert_eq!(visible_order(base, TileCaps { wifi: true, bluetooth: true, airplane: true, hotspot: true, vpn: true }), (0..12).collect::<Vec<u8>>());
-        assert_eq!(tile_rows_for(10), 4);
-        assert_eq!(tile_rows_for(9), 3);
+        // Wi-Fi and Bluetooth stay in the wide places; the order between them is the user's
+        if !crate::mac() {
+            let all = TileCaps { wifi: true, bluetooth: true, airplane: true, hotspot: true, vpn: true };
+            assert_eq!(arranged(moved(moved(base, 0, 5), 1, 0), all)[..2], [0, 1]);
+            assert_eq!(arranged(moved(base, 0, 1), all)[..2], [1, 0]);
+        }
         // the glass panel: four wide ones, the rest round, five a row
         assert_eq!([3, 9, 10, 11].map(round_rows), [1, 1, 2, 2]);
     }

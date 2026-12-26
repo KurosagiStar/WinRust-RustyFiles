@@ -37,15 +37,10 @@ thread_local! {
     pub(super) static TILE_T: Cell<u64> = const { Cell::new(0) }; // when they were last drawn
 }
 
-// One quick-settings tile: 104 x 84, and the 8 px gap between tiles.
-pub(super) const TILE_W: i32 = 104;
-pub(super) const TILE_H: i32 = 84;
-pub(super) const TILE_DX: i32 = TILE_W + 8;
-pub(super) const TILE_DY: i32 = TILE_H + 8;
-
 pub(super) const SL_PCT_W: i32 = 46; // room at the right end of a slider row for its percentage label
-pub(super) const OUTPUT_H: i32 = 36;
-pub(super) const MEDIA_H: i32 = 68; // the player card (and its gap) under the sliders
+pub(super) const Q_ROW: i32 = 40; // a slider's row in the quick settings
+pub(super) const Q_FOOT: i32 = 46; // the row under them, with the panel's lower margin: battery, sound output, settings
+
 
 pub(super) const CTX_W: i32 = 196; // right-click menu width, logical px
 pub(super) const CTX_WIDE: i32 = 336; // ...of one that names adapters (#1572)
@@ -260,7 +255,7 @@ pub(super) unsafe fn resize_state_panel(hw: HWND, k: Kind) {
 }
 
 pub(super) unsafe fn begin_state_reads(hw: HWND, k: Kind) {
-    if !matches!(k, Kind::Quick | Kind::Wifi | Kind::Bt) {
+    if !matches!(k, Kind::Quick | Kind::Wifi | Kind::Bt | Kind::Sound) {
         return;
     }
     READ_GENERATION.set(READ_GENERATION.get() + 1);
@@ -270,6 +265,7 @@ pub(super) unsafe fn begin_state_reads(hw: HWND, k: Kind) {
     QUICK_READ.with_borrow_mut(|slot| slot.set_requested(k == Kind::Quick));
     BRIGHT_READ.with_borrow_mut(|slot| slot.set_requested(k == Kind::Quick));
     BT_READ.with_borrow_mut(|slot| slot.set_requested(matches!(k, Kind::Bt | Kind::Quick)));
+    sound::READ.with_borrow_mut(|slot| slot.set_requested(k == Kind::Sound));
     deliver_reads(hw, k);
 }
 
@@ -285,7 +281,7 @@ pub(super) fn flyout_x(k: Kind, w: i32, sw: i32, bar_x: i32, bar_w: i32, start_l
         Kind::Start | Kind::Tools if start_left => bar_x,
         Kind::Start | Kind::Tools => bar_x + (bar_w - w) / 2,
         Kind::Menu => menu_x,
-        Kind::Quick | Kind::Wifi | Kind::Bt | Kind::Cal => bar_x + bar_w - w,
+        Kind::Quick | Kind::Wifi | Kind::Bt | Kind::Sound | Kind::Cal => bar_x + bar_w - w,
     };
     raw.min(hi).max(margin)
 }

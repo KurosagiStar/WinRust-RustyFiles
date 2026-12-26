@@ -92,7 +92,8 @@ pub(crate) unsafe fn primary(hwnd: HWND, key: i32) {
             start(hwnd, Some(index), NONE, main_icon_bounds(client, along));
         }
     } else {
-        let along = tip_cx(&layout, key) - if vert() { crate::barmon::top() } else { bar_x_w().0 };
+        let place = if crate::status::group::has(key) && !mac_dock() { SYS_GRP } else { key }; // over the middle of the button
+        let along = tip_cx(&layout, place) - if vert() { crate::barmon::top() } else { bar_x_w().0 };
         let icon = if vert() { RECT { top: along, bottom: along, ..client } }
             else { RECT { left: along, right: along, ..client } };
         start(hwnd, None, key, icon);

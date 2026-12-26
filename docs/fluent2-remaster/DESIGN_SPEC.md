@@ -4,7 +4,8 @@
 
 - **Repository:** `KurosagiStar/WinRust-RustyFiles` (fork of `HuhDept/WinRust`, target: **Windows x64 only**).
 - **Bundled file manager:** `KurosagiStar/rustyfiles_legacy` (replaces `rust-explorer` for folder browsing; `rust-explorer.exe --desktop` is kept for desktop icons).
-- **Interactive concept:** [concept.html](concept.html) (open in any browser to test toggles, slider, and tray interaction).
+- **Interactive concept (current):** [concept-v2.html](concept-v2.html), self-contained; its "Escenarios" window switches panels, network states, laptop/desktop, theme and accent. Where this text and v2 differ, v2 wins.
+- **First concept (superseded):** [concept.html](concept.html); it needs a CDN to render.
 
 ## 2. How RustyFiles Legacy Is Integrated
 
@@ -22,25 +23,43 @@
 
 The current `topbar` Quick Settings flyout and Taskbar look dated (heavy blue outer borders, large circular icon backgrounds, Vista/Android-like chrome). Redesign them to match native Windows 11 Fluent 2:
 
-### Quick Settings Flyout (`plugins/topbar/src/fly/draw/pages/`, `layout.rs`, `tiles.rs`)
-- **Surface:** `360px` wide, `12px` outer corner radius, dark Acrylic `#222222` @ ~82% opacity, `1px` border `rgba(255,255,255,0.08)`, soft drop shadow.
-- **Media Card (top):** compact rounded card (`8px` radius, `rgba(255,255,255,0.04)` fill, `1px` `rgba(255,255,255,0.06)` border), album art thumbnail left, title/artist middle, minimal prev/play/next buttons right.
-- **Quick Settings Grid (3 columns):**
-  - Pill size: `~96×46px`, `6px` corner radius.
-  - **Active pill:** solid soft Win11 accent `#60CDFF`, dark icon `#0B1020`, subtle split vertical divider (`rgba(0,0,0,0.20)`) + right chevron `>` for expandable items (`Wi-Fi`, `Bluetooth`, `Zona Wi-Fi`). **No circles around icons, no bright blue outer borders.**
-  - **Inactive pill:** `rgba(255,255,255,0.06)` fill, `1px` `rgba(255,255,255,0.07)` border, clean white icon.
-  - **Label:** short label centered **underneath** each pill (`12px`, `rgba(255,255,255,0.9)`).
-- **Volume Slider:** speaker mute button left, `4px` thin track (`#60CDFF` active fill, `rgba(255,255,255,0.22)` inactive), `18px` circular thumb (`#60CDFF` dot with `#383838` ring), percentage readout + audio output `>` button right.
-- **Footer:** `46px` darker strip (`rgba(0,0,0,0.25)`), `1px` top divider `rgba(255,255,255,0.06)`, active output summary left, Settings gear icon right.
+### Taskbar (`plugins/topbar/src/paint/`, `status/group.rs`)
+- **Surface:** dark Acrylic `#1C1C1C` @ ~84% opacity, `1px` top highlight `rgba(255,255,255,0.08)`.
+- **Height:** `48px` at 100% scale, never more than the native taskbar. The former "large" size (56px) is gone; a saved one reads as normal (`common/src/style/bar.rs`).
+- **App buttons:** centered `40x40px` hitboxes, `4px` corner radius, hover wash `rgba(255,255,255,0.08)`.
+- **Indicators:** `3px` tall: `16px` accent for the active window, `6px` for an open one, two dots for several windows, a wide progress bar while an app reports progress.
+- **Start icon:** the four flat panes of Windows 11 in their own blue, not tinted by the accent.
+- **Buttons beside Start:** chosen by the user (Search, Task View, Show desktop, Clipboard, Settings).
+- **System button (done):** network, sound, battery and Bluetooth are one button that opens Quick Settings.
+  - Icons only, no percentages; one tooltip lists network, volume, battery and every device's level.
+  - Bluetooth shows its symbol while a device that reports its battery is connected. At 20% or less that device's own icon takes the place, with an amber level line under it.
+  - The wheel changes the volume. A right click still opens the menu or list of the icon under the pointer.
+- **Clock and bell:** time over date, then a bell with the unread count (crossed out in Do not disturb). One button; opens notifications and calendar.
 
-### Taskbar (`plugins/topbar/src/paint/bar.rs`, `surface.rs`, `strip.rs`, `icons.rs`)
-- **Surface:** `48px` tall, dark Acrylic `#1C1C1C` @ ~84% opacity, `1px` top highlight border `rgba(255,255,255,0.08)`.
-- **App buttons:** centered `40×40px` hitboxes, `4px` corner radius, subtle hover wash `rgba(255,255,255,0.08)`.
-- **Bottom indicator pills:** `3px` tall, rounded full — `16px` wide `#60CDFF` for active window, `6px` wide `rgba(255,255,255,0.52)` for open background window.
-- **System tray:** clean hidden-icons chevron, grouped Wi-Fi + Volume pill (active wash when flyout is open), stacked two-line clock/date right.
+### Quick Settings (`plugins/topbar/src/fly/`: `grid.rs`, `tiles.rs`, `tile_pick.rs`, `draw/pages/quick.rs`; the pages: `page.rs`, `sound.rs`, `draw/pages/{parts,wifi,bt,sound_page}.rs`)
+Done, after seeing the concept on a real screen: calmer than concept-v2.html, and this text wins over it here.
+- **Surface:** `360px` wide, `1px` border, light theme too. **No media player.** No inner lines, borders or strips: only soft fills.
+- **Spacing:** `20px` margins, `12px` between columns, `14px` between rows, `6px` from a button to its label, `8px` corners.
+- **Wi-Fi and Bluetooth:** two wide tiles (`60px` tall) with the connected network / device under the name and a chevron to their page. Accent only while something is connected; on without a connection is a light tint of it.
+- **Other switches:** three per row, `44px` buttons, label underneath. Six by default: airplane mode, do not disturb, night light, energy saver, hotspot, light/dark. The pencil shows the rest and hides or brings back any (`%APPDATA%\WinRust\tiles-hidden.txt`); dragging reorders.
+- **On:** white on the accent, deepened up to 20% until white reads (4.5:1); dark ink where the accent is too light for that.
+- **Sliders:** brightness (laptops) and volume, `40px` rows straight on the panel; the mixer button at the end of the volume row.
+- **Pages** (Wi-Fi, Bluetooth, sound) replace the content inside the same window, with an arrow back (Esc too). The window is never shorter than the switches and grows only for a longer list. The Oxid style keeps separate panels.
+  - Wi-Fi: the current network on a light tint of the accent, with its standard and signal (speed under the pointer); the password field, Cancel and Connect open under the chosen network and the others step back.
+  - Bluetooth: per-device icon, state and battery.
+  - Sound: volume, the outputs with the current one tinted, a slider and mute per app. Apps there is no room for are not listed.
+- **Footer:** battery, output device (opens the list), pencil, settings, on the same ground as the rest.
 
-### Start Menu (`plugins/topbar/src/fly/draw/`)
-- Match the same `#222222` @ ~82% Acrylic surface, `12px` radius, `1px` subtle border, and clean hover states.
+### Notifications and calendar
+- Grouped by app: app icon and name, then a card with time, title, text and picture; `+ N notifications` unfolds the rest. Expanding a card shows its actions.
+- The month can be folded away; reminders stay below it.
+- `notif.rs` flattens a toast to one line today: title and text must be kept apart and the creation time read. The listener is not known to hand out pictures, so a screenshot's preview should come from the clipboard history (`hist/`).
+
+### Start (`plugins/topbar/src/fly/draw/pages/start.rs`)
+- `576px` wide; search field, pinned (6 columns, groups open over the page), recent, all apps, in one scroll.
+- **Footer:** user, up to six chosen places (from `START_LINKS`), one power button whose menu asks before restart and shut down.
+- **Customise page:** show/hide recent, show/hide all apps, list or grid, footer places, power menu entries, buttons beside Start. A single recent app can be removed.
+- The mod store banner becomes an ordinary app in the list. `%APPDATA%\topbar-start.txt` keeps its format.
 
 ## 4. Repo Rules & Verification
 

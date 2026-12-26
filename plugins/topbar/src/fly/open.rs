@@ -55,7 +55,12 @@ fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: b
         REM_EVERY.set(crate::rem::Every::Once);
         quick_time::dismiss();
         REM_PAST.set(false);
+        page::opened();
         match k {
+            Kind::Sound => {
+                read_volume();
+                sound::forget();
+            }
             Kind::Wifi => {
                 // Until the first reply, do not offer an adapter/network from a previous opening.
                 NETS.set(Vec::new());
@@ -75,6 +80,7 @@ fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: b
                 }
             }
             Kind::Quick => {
+                tile_pick::set_editing(false);
                 read_volume();
                 // a refusal that came back after the last panel closed is old news: do not open Settings for it now
                 crate::quick::take_radio_denied();
@@ -211,7 +217,7 @@ fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: b
             force_fg(hw);
         }
         crate::liquid::note("open: focused");
-        if matches!(k, Kind::Quick | Kind::Wifi | Kind::Bt | Kind::Cal) {
+        if matches!(k, Kind::Quick | Kind::Wifi | Kind::Bt | Kind::Sound | Kind::Cal) {
             SetTimer(hw, 1, 1000, None);
         }
         if animate {

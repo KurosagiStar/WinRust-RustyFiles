@@ -45,6 +45,17 @@ pub(super) unsafe fn run_panel_act(a: Act, rect: RECT, x: i32) {
                 Every::Month(_) => Every::Once,
             });
         }
+        Act::Back => page::back(),
+        Act::PassGo => wnd_key::join_typed(),
+        Act::PassNo => PASS.set(None),
+        Act::SoundOut(i) => sound::choose(i),
+        Act::AppMute(i) => sound::mute(i),
+        Act::AppVol(i) => {
+            sound::HELD.set(i);
+            DRAG.set(3);
+            SetCapture(FH.get());
+            sound::slide(i, x, rect);
+        }
         Act::StartScroll => {} // start_bar takes its presses
         Act::RemTime(choice) => quick_time::activate(choice),
         Act::RemAdd => {

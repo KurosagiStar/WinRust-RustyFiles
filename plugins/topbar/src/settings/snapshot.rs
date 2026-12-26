@@ -37,7 +37,8 @@ fn decode(text: &str) -> io::Result<Snapshot> {
     let mut values = [0; 5];
     for v in &mut values { *v = parts.next().and_then(|p| p.parse().ok()).ok_or_else(bad)?; }
     let [size, icon, opacity, edge, hide] = values;
-    if !st::BAR_SIZES.contains(&size) || !st::ICON_SIZES.contains(&icon) || opacity > 100
+    // 2, the former large size, is still read: try_set_bar_size() makes it normal
+    if size > 3 || !st::ICON_SIZES.contains(&icon) || opacity > 100
         || edge as usize >= st::SIDES.len() || hide as usize >= st::AUTOHIDES.len()
         || Snapshot(values).encode() != text { return Err(bad()); }
     Ok(Snapshot(values))
@@ -147,6 +148,8 @@ mod tests {
         let text = valid.encode();
         assert_eq!(decode(&text).unwrap(), valid);
         assert!(decode(&text.replace("60", "70")).is_err());
+        assert!(decode(&seal("WR1 2 60 85 0 1")).is_ok()); // a backup from when the bar could be large
+        assert!(decode(&seal("WR1 4 60 85 0 1")).is_err());
         for bad in ["WR2 1 60 85 0 1", "WR1 1 61 85 0 1", "WR1 1 60 85 0 1 ../a.exe", "WR1 1 60 85 4 1"] {
             assert!(decode(&seal(bad)).is_err());
         }

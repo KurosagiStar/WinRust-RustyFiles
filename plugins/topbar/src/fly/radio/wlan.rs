@@ -240,10 +240,13 @@ unsafe fn connected_to(g: &windows_sys::core::GUID, ssid: &str) -> bool {
     .unwrap_or(false)
 }
 
+/// The rows of the list, the caption of the other networks and the height of the page. The password being typed has its
+/// place (`PASS_H`) under the row of its network.
 pub(in crate::fly) fn wifi_rows() -> (Vec<(i32, i32)>, Option<i32>, i32) {
     NETS.with_borrow(|n| {
         let (mut y, mut rows, mut label) = (64, vec![], None);
-        for net in n.iter() {
+        let asked = PASS.with_borrow(|p| p.as_ref().map(|p| p.0));
+        for (i, net) in n.iter().enumerate() {
             if net.connected {
                 rows.push((y, y + 60));
                 y += 74;
@@ -253,7 +256,7 @@ pub(in crate::fly) fn wifi_rows() -> (Vec<(i32, i32)>, Option<i32>, i32) {
                     y += 26;
                 }
                 rows.push((y, y + 46));
-                y += 46;
+                y += 46 + if asked == Some(i) { page::PASS_H } else { 0 };
             }
         }
         (rows, label, y + if n.is_empty() { 70 } else { 10 } + 44)

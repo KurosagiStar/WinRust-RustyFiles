@@ -1,4 +1,4 @@
-//! topbar flyouts: the quick settings tiles, sliders and the media card.
+//! topbar flyouts: the quick settings tiles, sliders and the glass style's player.
 //! (split out of fly.rs; shares its items through `super::*`).
 
 use super::*;
@@ -6,11 +6,12 @@ use super::*;
 pub(super) fn size(k: Kind) -> (i32, i32) {
     match k {
         Kind::Quick if crate::mac() => (QW, sl_top() + 44 * sliders() + Q_OUT + 6 + 60 + 10 + 36 + QM),
-        Kind::Quick => (360, sl_top() + 44 * sliders() + OUTPUT_H + 12 + (MEDIA_H - 8) + 12 + 48),
+        Kind::Quick => (360, sl_top() + Q_ROW * sliders() + 8 + Q_FOOT),
         Kind::Cal if CAL_MINI.get() => (mz(CAL_W), mz(CAL_H)), // the month alone, from the island's date
         Kind::Cal => (CAL_W, CAL_H + REM_H + NOTES_H),
-        Kind::Wifi => (360, wifi_rows().2),
-        Kind::Bt => (360, bt_rows().2),
+        Kind::Wifi => (360, page::tall(wifi_rows().2)),
+        Kind::Bt => (360, page::tall(bt_rows().2)),
+        Kind::Sound => (360, page::tall(sound::layout().height)),
         Kind::Start => (start_w(), start_h()),
         Kind::Menu => (mw(), menu_rows().1),
         Kind::Tools => crate::fly::draw::tools_size(),
@@ -49,12 +50,22 @@ pub(super) fn visible_order(order: [u8; TILES as usize], caps: TileCaps) -> Vec<
     }).collect()
 }
 
-pub(super) fn visible_tiles() -> Vec<u8> {
-    visible_order(order(), tile_caps())
+/// The switches in the order of their places: the wide ones first, except on the glass panel, where any can be wide.
+pub(super) fn arranged(order: [u8; TILES as usize], caps: TileCaps) -> Vec<u8> {
+    let mut v = visible_order(order, caps);
+    if !crate::mac() {
+        v.retain(|&id| tile_pick::editing() || !tile_pick::is_hidden(id));
+        v.sort_by_key(|&id| !grid::is_wide(id));
+    }
+    v
 }
 
-pub(super) fn tile_rows_for(visible_count: usize) -> i32 {
-    visible_count.div_ceil(3).max(1) as i32
+pub(super) fn visible_tiles() -> Vec<u8> {
+    arranged(order(), tile_caps())
+}
+
+fn wide_count() -> usize {
+    visible_tiles().into_iter().filter(|&id| grid::is_wide(id)).count()
 }
 
 /// Three quarters of a ring, starting at `angle` degrees, in the middle of `b`.
@@ -107,12 +118,12 @@ pub(super) fn round_rows(visible_count: usize) -> i32 {
 
 /// The first slider's row.
 pub(super) fn sl_top() -> i32 {
-    if crate::mac() { Q_ROUND_Y + Q_ROUND.1 * round_rows(visible_tiles().len()) + 6 } else { 16 + TILE_DY * tile_rows_for(visible_tiles().len()) + 4 }
+    if crate::mac() { Q_ROUND_Y + Q_ROUND.1 * round_rows(visible_tiles().len()) + 6 } else { grid::bottom(visible_tiles().len(), wide_count(), tile_names::lines()) + 16 }
 }
 
 /// Width and height of the tile in grid place `p`, unscaled.
 pub(super) fn slot_size(p: usize) -> (i32, i32) {
-    if !crate::mac() { (TILE_W, TILE_H) } else if p < 4 { Q_WIDE } else { Q_ROUND }
+    if !crate::mac() { grid::place(p, wide_count(), tile_names::lines()).1 } else if p < 4 { Q_WIDE } else { Q_ROUND }
 }
 
 /// The grid place of a visible tile.
@@ -129,22 +140,24 @@ pub(super) fn tile_rect(id: u8) -> Option<RECT> {
 
 /// Where the arrow to a tile's list or settings page is, if it has one in this place.
 pub(super) fn more_rect(id: u8) -> Option<(RECT, Act)> {
-    let a = more(id)?;
+    let a = more(id).filter(|_| !tile_pick::editing())?;
     let p = visible_tiles().iter().position(|&x| x == id)?;
     let (l, t) = slot(p);
     if !crate::mac() {
-        return Some((r(l + 66, t + 8, l + 96, t + 38), a));
+        let w = slot_size(p).0;
+        return Some((if grid::is_wide(id) { r(l + w - 32, t, l + w, t + 60) } else { r(l + w - grid::ARROW_W, t, l + w, t + grid::PILL_H) }, a));
     }
     (p < 4).then(|| (r(l + Q_WIDE.0 - 36, t + 15, l + Q_WIDE.0 - 6, t + 45), a))
 }
 
 /// The VPN tile's cross, while Mullvad is left running with the VPN off.
 pub(super) fn vpn_quit_rect(id: u8) -> Option<(RECT, Act)> {
-    let (l, t) = tile_at(id).filter(|_| id == 9 && !crate::mac() && crate::quick::vpn_left_open())?;
-    Some((r(l + 45, t + 12, l + 67, t + 34), Act::VpnQuit))
+    let (l, t) = tile_at(id).filter(|_| id == 9 && !crate::mac() && !tile_pick::editing() && crate::quick::vpn_left_open())?;
+    Some((r(l, t, l + grid::CROSS_W, t + grid::PILL_H), Act::VpnQuit))
 }
 
 /// The saved order; unknown and repeated ids are skipped and tiles it does not name follow in their usual order.
+#[cfg(test)]
 pub(super) fn parse_order(s: &str) -> [u8; TILES as usize] {
     order_from(s, std::array::from_fn(|i| i as u8))
 }
@@ -181,7 +194,7 @@ pub(super) fn order() -> [u8; TILES as usize] {
         }
     }
     let saved = std::fs::read_to_string(order_file()).unwrap_or_default();
-    let o = if oxid { order_from(&saved, Q_ORDER) } else { parse_order(&saved) };
+    let o = if oxid { order_from(&saved, Q_ORDER) } else { order_from(&saved, tile_pick::ORDER) };
     ORDER.set(Some(o));
     ORDER_OXID.set(Some(oxid));
     o
@@ -198,7 +211,7 @@ pub(super) fn set_order(o: [u8; TILES as usize]) {
 /// Top left of grid place `p`, in unscaled pixels.
 pub(super) fn slot(p: usize) -> (i32, i32) {
     if !crate::mac() {
-        (16 + TILE_DX * (p % 3) as i32, 16 + TILE_DY * (p / 3) as i32)
+        grid::place(p, wide_count(), tile_names::lines()).0
     } else if p < 4 {
         (QM + (Q_WIDE.0 + 8) * (p % 2) as i32, QM + (Q_WIDE.1 + 8) * (p / 2) as i32)
     } else {
@@ -241,7 +254,7 @@ pub(super) unsafe fn tiles_drawn() -> [(i32, i32); TILES as usize] {
         Some((t, _, (x, y))) => tile_under(x, y).map_or(order(), |u| moved(order(), t, u)),
         None => order(),
     };
-    let vis = visible_order(o, caps);
+    let vis = arranged(o, caps);
     let mut pos = TILE_POS.get();
     for (id, p) in pos.iter_mut().enumerate() {
         let Some(vis_pos) = vis.iter().position(|&x| x as usize == id) else {
@@ -273,14 +286,10 @@ pub(super) unsafe fn tiles_drawn() -> [(i32, i32); TILES as usize] {
     pos.map(|(x, y)| (x.round() as i32, y.round() as i32))
 }
 
-/// The player card: under the sliders, above the footer.
+/// The glass panel's player card: under the sliders, above the footer.
 pub(super) fn media_card(w: i32) -> RECT {
-    if crate::mac() {
-        let t = sl_top() + 44 * sliders() + Q_OUT + 6;
-        return r(QM, t, w - QM, t + 60);
-    }
-    let t = sl_top() + 44 * sliders() + OUTPUT_H + 12;
-    r(16, t, w - 16, t + MEDIA_H - 8)
+    let t = sl_top() + 44 * sliders() + Q_OUT + 6;
+    r(QM, t, w - QM, t + 60)
 }
 
 pub(super) fn sliders() -> i32 {

@@ -161,7 +161,7 @@ pub(super) fn bar_h() -> i32 {
     if mac_dock() {
         return mac::bar_height();
     }
-    let d = [-6, 0, 8, -12][i18n::style::bar_size() as usize % 4]; // small / normal / large / very small
+    let d = [-6, 0, 0, -12][i18n::style::bar_size() as usize % 4]; // small / normal / (was large) / very small: never above BAR_H
     if vert() { sc(fit::side_width(d, side_titles())) } else { sc(BAR_H + d) }
 }
 
@@ -190,8 +190,7 @@ pub(super) fn sys_w() -> i32 {
     if mac_dock() {
         return unsafe { mac::status().0.w }; // the Oxid dock lays the group out by its symbols' ink
     }
-    let devs = if vert() { 0 } else { SYS_DEV * devbat::list().len() as i32 }; // the side bar is too narrow for them
-    let pill = net_slot() + vol_slot() + devs + if BAT.get().0 >= 0 { SYS_BAT } else { 0 };
+    let pill: i32 = status::group::slots().iter().map(|s| s.1).sum();
     sc(lang_slot() + if pill > 0 { pill + SYS_END } else { 0 })
 }
 

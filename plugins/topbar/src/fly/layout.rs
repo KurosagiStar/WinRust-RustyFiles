@@ -6,7 +6,7 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
     let (w, h) = size(k);
     match k {
         Kind::Quick => {
-            // 3-column grid of supported tiles; Wi-Fi, Bluetooth and the hotspot have a round "more" button in the corner (found first: act_at searches backwards)
+            // the switches this PC supports; some have an arrow to their list or page (found first: act_at searches backwards)
             let mut v = vec![];
             for i in visible_tiles() {
                 if let Some(rc) = tile_rect(i) {
@@ -15,15 +15,13 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
                 v.extend(more_rect(i));
                 v.extend(vpn_quit_rect(i));
             }
-            let mc = media_card(w);
-            let glass = crate::mac();
-            for j in 0..3u8 {
-                let x = mc.right - sc(if glass { 12 } else { 16 } + 40 * (3 - j as i32));
-                let inset = sc(if glass { 12 } else { 10 }); // round buttons on the glass
-                v.push((RECT { left: x, top: mc.top + inset, right: x + sc(36), bottom: mc.bottom - inset }, Act::Media(j)));
-            }
             let mut y = sl_top();
-            if glass {
+            if crate::mac() {
+                let mc = media_card(w);
+                for j in 0..3u8 {
+                    let x = mc.right - sc(12 + 40 * (3 - j as i32));
+                    v.push((RECT { left: x, top: mc.top + sc(12), right: x + sc(36), bottom: mc.bottom - sc(12) }, Act::Media(j)));
+                }
                 // a slider is a capsule 30 high from QM + 38 to the right margin; its knob's centre runs from 15 inside
                 // one end to 15 inside the other, and slide() reads a row 8 inside its rectangle: so 7 in at each end
                 let row = |y: i32| r(QM + 38 + 7, y, w - QM - 7, y + 40);
@@ -37,16 +35,18 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
                 v.push((r(w - QM - 36, h - QM - 36, w - QM, h - QM), Act::Settings("ms-settings:")));
                 return v;
             }
-            let mut y = sl_top();
+            let track = |y: i32| r(46, y, w - 48, y + Q_ROW);
             if BRIGHT.get() >= 0 {
-                v.push((r(64, y, w - 24, y + 40), Act::BrightSlide));
-                y += 44;
+                v.push((track(y), Act::BrightSlide));
+                y += Q_ROW;
             }
-            v.push((r(24, y, 60, y + 40), Act::Mute));
-            v.push((r(64, y, w - 64, y + 40), Act::VolSlide));
-            v.push((r(w - 60, y, w - 24, y + 40), Act::Mixer));
-            v.push((r(24, y + 44, w - 24, y + 44 + OUTPUT_H), Act::Outputs));
-            v.push((r(w - 54, h - 50, w - 14, h - 10), Act::Settings("ms-settings:")));
+            v.push((r(12, y + 4, 44, y + 36), Act::Mute));
+            v.push((track(y), Act::VolSlide));
+            v.push((r(w - 44, y + 4, w - 12, y + 36), Act::Mixer));
+            let foot = h - Q_FOOT;
+            v.push((r(if BAT.get().0 >= 0 { 88 } else { 12 }, foot, w - 84, foot + 32), Act::Outputs));
+            v.push((r(w - 80, foot, w - 48, foot + 32), Act::TilesEdit));
+            v.push((r(w - 44, foot, w - 12, foot + 32), Act::Settings("ms-settings:")));
             v
         }
         Kind::Cal => {
@@ -75,18 +75,20 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
             v
         }
         Kind::Wifi => {
-            // the password box covers the list: no row under it takes a click
-            let rows = if PASS.with_borrow(|p| p.is_some()) { Vec::new() } else { wifi_rows().0 };
-            let mut v: Vec<_> = rows.iter().enumerate().map(|(i, &(t, b))| (r(12, t, w - 12, b), Act::Net(i))).collect();
-            NETS.with_borrow(|n| {
-                for (i, &(t, b)) in rows.iter().enumerate().filter(|(i, _)| n[*i].connected) {
-                    v.push((r(w - 12 - 108, t + 14, w - 24, b - 14), Act::NetOff(i)));
-                }
-            });
-            v.push((r(w - 58, 18, w - 16, 42), Act::WifiSwitch));
-            if wifi_on() {
-                v.push((r(w - 96, 14, w - 64, 46), Act::WifiScan));
+            let rows = wifi_rows().0;
+            let mut v = vec![];
+            if let Some(i) = PASS.with_borrow(|p| p.as_ref().map(|p| p.0)) {
+                // while a password is typed only its buttons take a click, not the networks around it
+                if let Some(&(_, b)) = rows.get(i) { v.extend([(page::pass_button(w, b, 0), Act::PassNo), (page::pass_button(w, b, 1), Act::PassGo)]); }
+            } else {
+                v.extend(rows.iter().enumerate().map(|(i, &(t, b))| (r(20, t, w - 20, b), Act::Net(i))));
+                NETS.with_borrow(|n| {
+                    for (i, &(t, b)) in rows.iter().enumerate().filter(|(i, _)| n[*i].connected) {
+                        v.push((r(w - 136, t + 14, w - 28, b - 14), Act::NetOff(i)));
+                    }
+                });
             }
+            v.extend(page::head(w, Some(Act::WifiSwitch), wifi_on().then_some(Act::WifiScan)));
             v.push((r(12, h - 44, w - 84, h - 8), Act::Settings("ms-settings:network-wifi")));
             v.push((r(w - 80, h - 44, w - 12, h - 8), Act::Settings("ms-settings:network-vpn"))); // #340
             v.extend(ctx_rects()); // last: on top of the rows
@@ -94,22 +96,20 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
         }
         Kind::Bt => {
             let rows = bt_rows().0;
-            let mut v = Vec::with_capacity(rows.len() + 4);
+            let mut v = Vec::with_capacity(rows.len() + 5);
             BT_DEVS.with_borrow(|devs| {
                 for (i, &(t, b)) in rows.iter().enumerate() {
-                    v.push((r(12, t, w - 12, b), Act::BtDev(i)));
+                    v.push((r(20, t, w - 20, b), Act::BtDev(i)));
                     if devs.get(i).is_some_and(|d| d.connected) {
-                        v.push((r(w - 12 - 108, t + 14, w - 24, b - 14), Act::BtOff(i)));
+                        v.push((r(w - 136, t + 14, w - 28, b - 14), Act::BtOff(i)));
                     }
                 }
             });
-            v.push((r(w - 58, 18, w - 16, 42), Act::BtSwitch));
-            if BT_ON.get() == Some(true) {
-                v.push((r(w - 96, 14, w - 64, 46), Act::BtScan));
-            }
+            v.extend(page::head(w, Some(Act::BtSwitch), (BT_ON.get() == Some(true)).then_some(Act::BtScan)));
             v.push((r(12, h - 44, w - 12, h - 8), Act::Settings("ms-settings:bluetooth")));
             v
         }
+        Kind::Sound => sound::rects(w, h),
         Kind::Menu => {
             let rows = menu_rows().0;
             let mut v = Vec::with_capacity(rows.len() + 1);

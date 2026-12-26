@@ -46,7 +46,14 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `fly/start/` | Start: the app list, groups, search scoring and pins (`mod.rs`, `catalog.rs`, `favorites.rs`, `filter.rs`, `layout.rs`, `loader.rs`, `pins_io.rs`, `start_tests.rs`). |
 | `fly/start_bar.rs` | the scrollbar of Start's list, in all its layouts. |
 | `fly/start_pins_ui/` | Start pinned-page layout, drag-and-drop, open group overlay, and inline group rename (`mod.rs`, `drag.rs`, `drag_drop.rs`, `group.rs`, `layout.rs`, `nav.rs`, `rename.rs`). |
-| `fly/tiles.rs` | the quick settings tiles, sliders and the media card. |
+| `fly/grid.rs` | the places of the quick settings switches: Wi-Fi and Bluetooth wide, the rest small, three a row. |
+| `fly/tile_names.rs` | the names of those switches, and how many lines they need. |
+| `fly/page.rs` | the pages of the quick settings (Wi-Fi, Bluetooth, sound) in the same window: opening one, the way back, the head, the password's place. |
+| `fly/sound.rs` | the sound page's data: outputs and the volume of every app, read and changed off the UI thread. |
+| `fly/flip.rs` | search text typed in the wrong keyboard layout, flipped to the other one. |
+| `fly/draw/pages/parts.rs` | what the pages share when drawn: grounds, fonts, head, rows, captions, link at the bottom. |
+| `fly/tile_pick.rs` | which of the small switches are shown, and the pencil that changes it. |
+| `fly/tiles.rs` | the quick settings tiles, their order and dragging, and the glass style's player card. |
 | `fly/uninstall.rs` | "Uninstall" of Store apps in the right click menu of Start: which packages may go, the question, the removal. |
 | `fullscreen/` | getting out of the way of full screen windows. |
 | `gesture.rs` | three-finger touchpad swipes: which gesture a stream of contacts (in mm) is, per direction the bar takes (pure, tested). |
@@ -99,7 +106,7 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `start_pins/` | Start menu Pinned Start Apps and Pinned Groups: pure data model, persistence, and drop-zone math (tested on the host). |
 | `startup.rs` | process startup, CLI modes (`--restore`, `--shot`, `--clip`, `--preview`), and main message loop. |
 | `start_program.rs` | the program that Start and the Win key open instead of our Start (a setting). |
-| `status/` | volume, battery, network and other status readings |
+| `status/` | volume, battery, network and other status readings; `group.rs`: the one button for network, sound, battery and connected devices (its slots, hit test, tip and drawing) |
 | `swipes.rs` | Windows' own three-finger swipe setting and the directions the bar takes over from Explorer; the backup file and how a run that was killed is recovered (pure, tested). |
 | `switcher.rs` | the Alt+Tab grid. |
 | `system_theme.rs` | syncs Windows `SystemUsesLightTheme` with the bar theme and restores it on exit. |

@@ -197,17 +197,27 @@ pub fn set_bar_opacity(v: u8) {
 
 static SIZE: CachedU8 = CachedU8::new("bar-size.txt", 1);
 
-/// Height class of the topbar: 0 small, 1 normal (default), 2 large, 3 very small (added last, so a saved size keeps its
+/// A saved size as the bar uses it. The bar is never taller than Windows' own taskbar (48 px at 100%), so the former
+/// "large" (2, 56 px) is normal; its number stays reserved, for old settings and bar backups.
+pub(super) fn valid_bar_size(v: u8) -> Option<u8> {
+    match v {
+        2 => Some(1),
+        0 | 1 | 3 => Some(v),
+        _ => None,
+    }
+}
+
+/// Height class of the topbar: 0 small, 1 normal (default), 3 very small (added last, so a saved size keeps its
 /// meaning). Re-read once a second.
 pub fn bar_size() -> u8 {
-    SIZE.get(|s| s.and_then(|s| s.trim().parse::<u8>().ok()).filter(|v| *v <= 3).unwrap_or(1))
+    SIZE.get(|s| s.and_then(|s| s.trim().parse::<u8>().ok()).and_then(valid_bar_size).unwrap_or(1))
 }
 
 /// The bar sizes in the order the settings list them, smallest first.
-pub const BAR_SIZES: [u8; 4] = [3, 0, 1, 2];
+pub const BAR_SIZES: [u8; 3] = [3, 0, 1];
 
 pub fn try_set_bar_size(v: u8) -> io::Result<()> {
-    let v = v.min(3);
+    let v = valid_bar_size(v).unwrap_or(1);
     SIZE.set(v, &v.to_string())
 }
 
