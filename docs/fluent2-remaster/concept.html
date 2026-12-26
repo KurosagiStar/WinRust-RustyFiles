@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WinRust Fluent 2 — Concepto UI</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: #0d1117;
+      color: #f3f4f6;
+      overflow: hidden;
+    }
+    .wallpaper {
+      background:
+        radial-gradient(ellipse 65% 55% at 50% 60%, rgba(28, 92, 180, 0.45), transparent 70%),
+        radial-gradient(ellipse 40% 45% at 32% 45%, rgba(56, 189, 248, 0.22), transparent 65%),
+        radial-gradient(ellipse 45% 50% at 68% 52%, rgba(99, 102, 241, 0.24), transparent 70%),
+        linear-gradient(180deg, #0b1020 0%, #090d16 100%);
+    }
+    .acrylic {
+      background: rgba(34, 34, 34, 0.82);
+      backdrop-filter: blur(28px) saturate(140%);
+      -webkit-backdrop-filter: blur(28px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+    .taskbar-acrylic {
+      background: rgba(28, 28, 28, 0.84);
+      backdrop-filter: blur(28px) saturate(140%);
+      -webkit-backdrop-filter: blur(28px) saturate(140%);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .pill-btn {
+      transition: background 120ms ease, transform 80ms ease, border-color 120ms ease;
+    }
+    .pill-btn:active { transform: scale(0.97); }
+    .pill-active {
+      background: #60cdff;
+      color: #0b1020;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .pill-active:hover { background: #75d4ff; }
+    .pill-inactive {
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .pill-inactive:hover { background: rgba(255, 255, 255, 0.10); }
+    input[type="range"].fluent-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].fluent-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #60cdff;
+      border: 4px solid #383838;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+      transition: transform 100ms ease;
+    }
+    input[type="range"].fluent-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    .tb-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: background 120ms ease;
+      cursor: pointer;
+    }
+    .tb-icon:hover { background: rgba(255, 255, 255, 0.08); }
+    .tb-icon.active { background: rgba(255, 255, 255, 0.06); }
+    .tb-ind-active {
+      position: absolute;
+      bottom: 2px;
+      width: 16px;
+      height: 3px;
+      border-radius: 9999px;
+      background: #60cdff;
+    }
+    .tb-ind-open {
+      position: absolute;
+      bottom: 2px;
+      width: 6px;
+      height: 3px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.52);
+    }
+    .flyout-wrap {
+      transition: opacity 150ms ease, transform 150ms ease;
+    }
+    .flyout-hidden {
+      opacity: 0;
+      transform: translateY(12px) scale(0.98);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="w-screen h-screen relative wallpaper flex flex-col justify-between">
+  <!-- Minimal header note -->
+  <div class="p-4 flex items-center justify-between text-xs text-white/60">
+    <div>WinRust · Concepto <span class="text-[#60cdff] font-medium">Windows 11 Fluent 2</span></div>
+    <div>Haz clic en los botones, el slider o la bandeja del sistema para probar</div>
+  </div>
+
+  <!-- Floating Quick Settings Flyout -->
+  <div id="flyout" class="flyout-wrap absolute right-3 bottom-[60px] w-[360px] rounded-[12px] acrylic overflow-hidden">
+    <!-- Top Media Card -->
+    <div class="mx-4 mt-4 p-2.5 rounded-[8px] bg-white/[0.04] border border-white/[0.06] flex items-center gap-3">
+      <div class="w-10 h-10 rounded-[6px] bg-gradient-to-br from-sky-500/70 via-indigo-500/60 to-fuchsia-600/60 flex items-center justify-center shrink-0">
+        <svg class="w-5 h-5 text-white/90" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.1-1.34 2-3 2s-3-.9-3-2 1.34-2 3-2 3 .9 3 2zm12-3c0 1.1-1.34 2-3 2s-3-.9-3-2 1.34-2 3-2 3 .9 3 2z"/>
+        </svg>
+      </div>
+      <div class="min-w-0 flex-1">
+        <div class="text-[12.5px] font-medium text-white/95 truncate">Tu amigo hace maquillaje...</div>
+        <div class="text-[12px] text-white/55 truncate">ASMR Mongsilunnie</div>
+      </div>
+      <div class="flex items-center gap-0.5 text-white/85 shrink-0">
+        <button class="w-7 h-7 rounded-[4px] hover:bg-white/10 flex items-center justify-center" title="Anterior">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+        <button id="playBtn" class="w-7 h-7 rounded-[4px] hover:bg-white/10 flex items-center justify-center" title="Reproducir / Pausar">
+          <svg id="playIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button class="w-7 h-7 rounded-[4px] hover:bg-white/10 flex items-center justify-center" title="Siguiente">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3x3 Quick Settings Grid -->
+    <div id="grid" class="px-5 pt-4 pb-3 grid grid-cols-3 gap-x-3 gap-y-3.5"></div>
+
+    <!-- Volume Slider -->
+    <div class="px-5 pt-2 pb-4 flex items-center gap-3">
+      <button id="muteBtn" class="w-7 h-7 rounded-[4px] hover:bg-white/10 flex items-center justify-center text-white/90 shrink-0" title="Silenciar">
+        <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+          <path id="volWave" stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+        </svg>
+      </button>
+      <input id="volSlider" type="range" min="0" max="100" value="80" class="fluent-slider flex-1" />
+      <span id="volText" class="text-[12px] text-white/75 w-8 text-right tabular-nums">80%</span>
+      <button class="w-7 h-7 rounded-[4px] hover:bg-white/10 flex items-center justify-center text-white/75 shrink-0" title="Salida de audio">
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+
+    <!-- Footer Bar -->
+    <div class="px-4 h-[46px] bg-black/25 border-t border-white/[0.06] flex items-center justify-between">
+      <span class="text-[12px] text-white/55 truncate">Headphones (CS43131 HIFI)</span>
+      <button class="w-8 h-8 rounded-[4px] hover:bg-white/10 flex items-center justify-center text-white/80" title="Configuración">
+        <svg class="w-[16px] h-[16px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Taskbar (48px) -->
+  <div class="h-[48px] w-full taskbar-acrylic px-3 flex items-center justify-between relative z-10">
+    <!-- Left spacer for symmetry -->
+    <div class="w-[180px] hidden sm:block"></div>
+
+    <!-- Centered App Icons -->
+    <div class="flex items-center gap-1 mx-auto">
+      <!-- Start -->
+      <div class="tb-icon" title="Inicio">
+        <svg class="w-5 h-5" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="8.2" height="8.2" rx="1" fill="#4cc2ff"/>
+          <rect x="12.8" y="3" width="8.2" height="8.2" rx="1" fill="#32b2f5"/>
+          <rect x="3" y="12.8" width="8.2" height="8.2" rx="1" fill="#239ee6"/>
+          <rect x="12.8" y="12.8" width="8.2" height="8.2" rx="1" fill="#1785d4"/>
+        </svg>
+      </div>
+      <!-- Search -->
+      <div class="tb-icon" title="Buscar">
+        <svg class="w-[18px] h-[18px] text-white/85" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+          <circle cx="11" cy="11" r="6.5"/>
+          <path stroke-linecap="round" d="M20 20l-4.2-4.2"/>
+        </svg>
+      </div>
+      <!-- RustyFiles (Active) -->
+      <div class="tb-icon active" title="RustyFiles">
+        <svg class="w-[22px] h-[22px]" viewBox="0 0 24 24">
+          <path d="M3 6.5A2.5 2.5 0 015.5 4h4l2 2H18.5A2.5 2.5 0 0121 8.5v9A2.5 2.5 0 0118.5 20h-13A2.5 2.5 0 013 17.5v-11z" fill="#f5b942"/>
+          <path d="M3 9h18v8.5a2.5 2.5 0 01-2.5 2.5h-13A2.5 2.5 0 013 17.5V9z" fill="#fcd166"/>
+        </svg>
+        <div class="tb-ind-active"></div>
+      </div>
+      <!-- Browser (Open) -->
+      <div class="tb-icon" title="Navegador">
+        <svg class="w-[21px] h-[21px]" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" fill="#38bdf8"/>
+          <circle cx="12" cy="12" r="4" fill="#0f172a"/>
+        </svg>
+        <div class="tb-ind-open"></div>
+      </div>
+      <!-- Terminal -->
+      <div class="tb-icon" title="Terminal">
+        <div class="w-[20px] h-[16px] rounded-[3px] bg-[#1e1e1e] border border-white/25 flex items-center justify-center text-[10px] font-mono text-sky-300">&gt;_</div>
+      </div>
+    </div>
+
+    <!-- System Tray -->
+    <div class="flex items-center gap-1 justify-end w-[180px]">
+      <button class="w-7 h-9 rounded-[4px] hover:bg-white/10 flex items-center justify-center text-white/75" title="Iconos ocultos">
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+      </button>
+      <button id="trayBtn" class="h-9 px-2 rounded-[4px] bg-white/[0.08] hover:bg-white/[0.12] flex items-center gap-2 text-white/90 transition" title="Configuración rápida">
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12.55a11 11 0 0114.08 0M1.42 9a16 16 0 0121.16 0M8.53 16.11a6 6 0 016.95 0M12 20h.01"/></svg>
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07"/></svg>
+      </button>
+      <div class="h-9 px-2 rounded-[4px] hover:bg-white/10 flex flex-col items-end justify-center leading-tight cursor-pointer">
+        <span class="text-[12px] text-white/95 tabular-nums">08:05</span>
+        <span class="text-[11px] text-white/70 tabular-nums">26/12/2026</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tiles = [
+      { id: 'wifi', label: 'Wi-Fi', active: true, split: true, icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M5 12.55a11 11 0 0114.08 0M1.42 9a16 16 0 0121.16 0M8.53 16.11a6 6 0 016.95 0M12 20h.01"/>' },
+      { id: 'bt', label: 'Bluetooth', active: true, split: true, icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M7 7l10 10-5 5V2l5 5L7 17"/>' },
+      { id: 'air', label: 'Modo avión', active: false, split: false, icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 00-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>' },
+      { id: 'save', label: 'Modo ahorro', active: false, split: false, icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/>' },
+      { id: 'acc', label: 'Accesibilidad', active: false, split: false, icon: '<circle cx="12" cy="5" r="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M5 9l7 1.5L19 9M12 10.5V16l-3 5M12 16l3 5"/>' },
+      { id: 'night', label: 'Luz nocturna', active: false, split: false, icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>' },
+      { id: 'hot', label: 'Zona Wi-Fi', active: false, split: true, icon: '<circle cx="12" cy="12" r="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M16.24 7.76a6 6 0 010 8.49m-8.48-.01a6 6 0 010-8.49m11.31-2.82a10 10 0 010 14.14m-14.14 0a10 10 0 010-14.14"/>' },
+      { id: 'dark', label: 'Modo oscuro', active: true, split: false, icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 109 9 7 7 0 01-9-9z"/>' },
+      { id: 'dnd', label: 'No molestar', active: false, split: false, icon: '<path stroke-linecap="round" stroke-linejoin="round" d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/><path stroke-linecap="round" d="M4 4l16 16"/>' },
+    ];
+
+    const grid = document.getElementById('grid');
+    function renderGrid() {
+      grid.innerHTML = tiles.map(t => `
+        <div class="flex flex-col items-center gap-1.5">
+          <button data-id="${t.id}" class="pill-btn ${t.active ? 'pill-active' : 'pill-inactive'} w-full h-[46px] rounded-[6px] flex items-center justify-center overflow-hidden">
+            <div class="flex-1 h-full flex items-center justify-center">
+              <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7">${t.icon}</svg>
+            </div>
+            ${t.split ? `
+              <div class="w-px h-5 ${t.active ? 'bg-black/20' : 'bg-white/10'}"></div>
+              <div class="w-7 h-full flex items-center justify-center opacity-80">
+                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </div>
+            ` : ''}
+          </button>
+          <span class="text-[12px] leading-tight text-white/90 text-center truncate w-full">${t.label}</span>
+        </div>
+      `).join('');
+      grid.querySelectorAll('button[data-id]').forEach(btn => {
+        btn.onclick = () => {
+          const item = tiles.find(x => x.id === btn.dataset.id);
+          item.active = !item.active;
+          renderGrid();
+        };
+      });
+    }
+    renderGrid();
+
+    const slider = document.getElementById('volSlider');
+    const volText = document.getElementById('volText');
+    const volWave = document.getElementById('volWave');
+    let lastVol = 80;
+    function syncSlider() {
+      const v = Number(slider.value);
+      slider.style.background = `linear-gradient(to right, #60cdff 0%, #60cdff ${v}%, rgba(255,255,255,0.22) ${v}%, rgba(255,255,255,0.22) 100%)`;
+      volText.textContent = v + '%';
+      volWave.style.opacity = v === 0 ? '0.18' : '1';
+    }
+    slider.addEventListener('input', syncSlider);
+    document.getElementById('muteBtn').onclick = () => {
+      if (Number(slider.value) > 0) { lastVol = slider.value; slider.value = 0; }
+      else { slider.value = lastVol || 50; }
+      syncSlider();
+    };
+    syncSlider();
+
+    const flyout = document.getElementById('flyout');
+    const trayBtn = document.getElementById('trayBtn');
+    trayBtn.onclick = () => {
+      const hidden = flyout.classList.toggle('flyout-hidden');
+      trayBtn.style.background = hidden ? 'transparent' : 'rgba(255,255,255,0.08)';
+    };
+
+    let playing = false;
+    document.getElementById('playBtn').onclick = () => {
+      playing = !playing;
+      document.getElementById('playIcon').innerHTML = playing
+        ? '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'
+        : '<path d="M8 5v14l11-7z"/>';
+    };
+  </script>
+</body>
+</html>
