@@ -28,10 +28,11 @@ pub(crate) unsafe fn start_logo(dc: HDC, r: RECT, hover: f32, press: f32) {
     if size.is_some() {
         t = t.clamp(1, ((r.right - r.left).min(r.bottom - r.top) / 2 - g).max(1));
     }
-    let tint = [mix(pal().accent, pal().text, 0.35), mix(pal().accent, pal().text, 0.15), mix(pal().accent, pal().text, 0.15), pal().accent];
+    // Windows 11's own blue, whatever the accent
+    let tint = [0.2, 0.5, 0.5, 0.85].map(|t| mix(rgb(111, 220, 255), rgb(10, 120, 212), t));
     for (k, (dx, dy)) in [(-1, -1), (0, -1), (-1, 0), (0, 0)].into_iter().enumerate() {
         let (px, py) = (cx + if dx < 0 { -t - g } else { g }, mid + if dy < 0 { -t - g } else { g });
-        unsafe { fill(dc, RECT { left: px, top: py, right: px + t, bottom: py + t }, tint[k], sc(3)) };
+        unsafe { fill(dc, RECT { left: px, top: py, right: px + t, bottom: py + t }, tint[k], sc(1)) };
     }
 }
 

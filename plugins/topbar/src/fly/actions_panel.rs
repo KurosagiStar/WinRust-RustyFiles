@@ -135,17 +135,20 @@ pub(super) unsafe fn run_panel_act(a: Act, rect: RECT, x: i32) {
         }
         Act::PinGroupMember(_) => {}
         Act::PowerMenu => {
-            // Two-column Win7 Start's shut-down arrow: open or close the power menu above the button.
-            if crate::start_win7() {
-                let (w, h) = size(Kind::Start);
-                let open = !POWER_MENU.get() && win7::power_menu_rows(w, h, power_order().len()) > 0;
-                POWER_MENU.set(open);
-                CONFIRM.set(-1);
-                OVER.set(None);
-                if open {
-                    close_pin_group(FH.get(), true);
-                }
+            // the power button, or the Win7 Start's shut-down arrow: open or close the menu above it
+            let (w, h) = size(Kind::Start);
+            let rows = if crate::start_win7() { win7::power_menu_rows(w, h, power_order().len()) } else { power_order().len() };
+            let open = !POWER_MENU.get() && rows > 0;
+            POWER_MENU.set(open);
+            CONFIRM.set(-1);
+            OVER.set(None);
+            if open {
+                close_pin_group(FH.get(), true);
             }
+        }
+        Act::StartEdit => {
+            close();
+            crate::settings::start_settings();
         }
         Act::PowerMenuClose => {
             POWER_MENU.set(false);
@@ -153,7 +156,8 @@ pub(super) unsafe fn run_panel_act(a: Act, rect: RECT, x: i32) {
         }
         // lock, sleep, hibernate, restart and shut down ask first (two buttons in place of the icons); nothing happens
         // before the red one is pressed
-        Act::Power(p) if !crate::start_mac() => {
+        // the plain Start's menu is a step already: there only what ends the session asks
+        Act::Power(p) if !crate::start_mac() && (crate::start_win7() || matches!(p, 2 | 3 | 5)) => {
             POWER_MENU.set(false);
             CONFIRM.set(p as i32);
             OVER.set(None); // the question's buttons now sit where the icons were: no stale hover (and name hint) of the icon

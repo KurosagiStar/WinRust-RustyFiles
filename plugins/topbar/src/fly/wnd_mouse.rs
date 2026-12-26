@@ -150,7 +150,7 @@ pub(super) unsafe fn on_mouse(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kin
                     power_menu_at(hw, POINT { x, y }, |x| crate::sleep_menu(x));
                     return 0;
                 }
-                (Kind::Start, Some((_, Act::Power(2)))) if !crate::start_win7() => {
+                (Kind::Start, Some((_, Act::Power(2) | Act::PowerMenu))) if !crate::start_win7() => {
                     power_menu_at(hw, POINT { x, y }, |x| crate::restart_menu(x));
                     return 0;
                 }

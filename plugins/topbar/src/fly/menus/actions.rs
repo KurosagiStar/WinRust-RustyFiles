@@ -48,10 +48,12 @@ unsafe fn app_menu_path_inner(hw: HWND, path: &str, app_idx: Option<usize>, x: i
         (3, t!("Расположение файла", "Open file location", ar: "فتح موقع الملف", ja: "ファイルの場所を開く", pt: "Abrir local do arquivo", zh: "打开文件所在位置", es: "Abrir ubicación del archivo", de: "Dateispeicherort öffnen", fr: "Ouvrir l’emplacement du fichier", tr: "Dosya konumunu aç", tw: "開啟檔案位置", uk: "Розташування файлу")),
         (4, pin_label),
         (5, uninstall::label()),
+        (6, t!("Убрать из недавних", "Remove from Recent", ar: "الإزالة من الأخيرة", ja: "最近使ったアプリから削除", pt: "Remover dos recentes", zh: "从最近使用中移除", es: "Quitar de recientes", de: "Aus „Zuletzt verwendet“ entfernen", fr: "Retirer des récentes", tr: "Son kullanılanlardan kaldır", tw: "從最近使用中移除", uk: "Прибрати з нещодавніх")),
     ];
     let removable = uninstall::removable(path);
+    let recent = app_idx.is_some() && is_windows_recent(path);
     for (id, label) in menu {
-        if (file || id != 3) && (removable || id != 5) {
+        if (file || id != 3) && (removable || id != 5) && (id != 6 || recent) {
             let flags = if id == 2 && admin.is_none() { MF_GRAYED } else { MF_STRING };
             AppendMenuW(m, flags, id, wide(label).as_ptr());
         }
@@ -83,6 +85,11 @@ unsafe fn app_menu_path_inner(hw: HWND, path: &str, app_idx: Option<usize>, x: i
         4 => {
             start_toggle(path);
             return; // stay open, the list just changed
+        }
+        6 => {
+            forget_windows_recent(path);
+            clamp_start_scroll(size(Kind::Start).0);
+            return; // stay open, the row just went
         }
         5 => {
             close();

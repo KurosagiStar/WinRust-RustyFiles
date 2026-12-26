@@ -129,7 +129,7 @@ pub(crate) unsafe fn paint_start_win7(dc: HDC, _k: Kind, w: i32, h: i32, f_txt: 
 
     // An open Pinned Group card sits over both columns, as it does over the tile grid in the other styles.
     if q_empty {
-        paint_open_group(dc, w, h, apps.as_slice(), card(), f_small, f_txt, f_title, icon_px(), None);
+        paint_open_group(dc, w, h, apps.as_slice(), card(), f_small, f_txt, f_title, None);
     }
 }
 

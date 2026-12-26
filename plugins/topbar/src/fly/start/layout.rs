@@ -19,7 +19,7 @@ pub(in crate::fly) fn show_start_search() -> bool {
 pub(in crate::fly) fn start_top() -> i32 { if show_start_search() { 66 } else { 14 } }
 
 pub(in crate::fly) fn store_on() -> bool {
-    if crate::mac() { i18n::style::glass_cfg().store } else { crate::opt(crate::Opt::NoStore) == 0 }
+    if crate::mac() { i18n::style::glass_cfg().store } else { false }
 }
 /// Height of Start's favourites row in the macOS style (0 when it is off, a search is typed, or nothing qualifies).
 pub(in crate::fly) fn fav_h() -> i32 { if fav_on() { fav_full() } else { 0 } }
@@ -29,7 +29,7 @@ fn fav_full() -> i32 { if fav_show() { FAV_H + FAV_ROW * (fav_rows() - 1) } else
 // The macOS style's Start: narrower, rows a little lower, the list led by the recent apps under a caption, and a
 // column of places and tools at its right while nothing is typed.
 /// Start's width in logical px.
-pub(in crate::fly) fn start_w() -> i32 { if crate::start_win7() { win7::WIN7_W } else if crate::mac() { 500 } else { 560 } }
+pub(in crate::fly) fn start_w() -> i32 { if crate::start_win7() { win7::WIN7_W } else if crate::mac() { 500 } else { 600 } }
 /// One row of the list.
 pub(super) fn row_h() -> i32 { if crate::mac() { 36 } else { 40 } }
 /// Start's height below its app list.
@@ -62,6 +62,45 @@ pub(in crate::fly) fn links_on() -> bool {
 }
 /// Where the app list ends at the right.
 pub(in crate::fly) fn list_right(w: i32) -> i32 { if links_on() { w - SIDE_W - 8 } else { w - 12 } }
+
+/// The places at the foot of the plain Start, a bit per entry of `START_LINKS`. Saved as what differs from Downloads,
+/// Documents and Settings, so that no file means those.
+pub(crate) fn start_places_mask() -> u32 { opt(Opt::StartPlaces) ^ PLACES_DEFAULT }
+const PLACES_DEFAULT: u32 = 0b100_0110;
+const PLACES_MAX: u32 = 6;
+
+/// Adds or takes away a place; a seventh is not added.
+pub(crate) fn toggle_start_place(i: usize) {
+    let next = start_places_mask() ^ (1 << i);
+    if next.count_ones() <= PLACES_MAX { crate::set_opt(Opt::StartPlaces, next ^ PLACES_DEFAULT); }
+}
+
+pub(crate) fn place_label(i: usize) -> &'static str {
+    let (_, ru, en, ja, pt, zh, _) = i18n::style::START_LINKS[i];
+    winrust_common::tables::extra(en, t!(ru, en, ja: ja, pt: pt, zh: zh))
+}
+
+/// The foot of the plain Start: who is signed in, the places, the mod store and the power button, or its question.
+pub(in crate::fly) fn foot_rects(w: i32, h: i32) -> Vec<(RECT, Act)> {
+    let mut v = power_rects(w, h);
+    if asks_power() { return v; }
+    let mut acts: Vec<Act> = i18n::style::start_links(start_places_mask()).into_iter().take(PLACES_MAX as usize).map(|i| Act::Link(i as u8)).collect();
+    if opt(Opt::NoStore) == 0 { acts.push(Act::Store); }
+    let left = w - 16 - 44 * (acts.len() + v.len()) as i32;
+    v.extend(acts.into_iter().enumerate().map(|(i, a)| (r(left + 44 * i as i32, h - 52, left + 44 * i as i32 + 40, h - 12), a)));
+    v.push((r(16, h - 52, (left - 8).min(16 + 220), h - 12), Act::Settings("ms-settings:yourinfo")));
+    v
+}
+
+/// The open power menu of the plain Start, over its button: the card and its rows.
+pub(in crate::fly) fn foot_menu(w: i32, h: i32) -> Option<(RECT, Vec<(RECT, Act)>)> {
+    if !POWER_MENU.get() || asks_power() { return None; }
+    let mut pw = power_order();
+    pw.truncate(((h - START_FOOT - 20) / 40).max(0) as usize); // a short screen
+    let top = h - START_FOOT - 8 - 40 * pw.len() as i32;
+    let rows = pw.iter().enumerate().map(|(i, &p)| (r(w - 232, top + 40 * i as i32, w - 20, top + 40 * (i as i32 + 1)), Act::Power(p))).collect();
+    Some((r(w - 236, top - 4, w - 16, h - START_FOOT - 4), rows))
+}
 
 /// Opens a link of the column.
 pub(in crate::fly) unsafe fn link_go(i: usize) {

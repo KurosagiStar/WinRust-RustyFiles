@@ -27,6 +27,7 @@ unsafe fn shoot(to: &std::path::Path, k: Kind) {
                     paint_cal(dc, w, txt, small, glyph, title, semi, gs, small);
                     paint_notes(dc, w, &parts::Fonts { txt, small, glyph, title, semi, gs });
                 }
+                Kind::Start => paint_start(dc, k, w, h, txt, small, glyph, semi, title, small),
                 _ => paint_quick(dc, k, [small, glyph, semi, gs]),
             }
             winrust_common::dwrite::flush_text_frame();
@@ -95,7 +96,7 @@ fn panel_picture() {
             BAT.set(if laptop { (81, false) } else { (-1, true) });
             BT_DEVS.set(vec![BtDev { id: "1".into(), name: "WH-1000XM5".into(), mac: String::new(), connected: true }]);
             shoot(&dir.join(format!("quick-{name}.bmp")), Kind::Quick);
-            if name == "dark" || name == "light" { pages(&dir, name); calendar(&dir, name); }
+            if name == "dark" || name == "light" { pages(&dir, name); calendar(&dir, name); start(&dir, name); }
         }
     }
 }
@@ -133,4 +134,37 @@ unsafe fn calendar(dir: &std::path::Path, name: &str) {
     crate::opt_vals()[crate::Opt::CalFolded as usize].store(0, Relaxed);
     *LIST.lock().unwrap() = Some(vec![]);
     shot("calempty");
+}
+
+/// Start with invented pins and Windows' own programs: the page, only pins and recent, the question, a search.
+unsafe fn start(dir: &std::path::Path, name: &str) {
+    use crate::start_pins::StartItem;
+    let shot = |page: &str| unsafe { shoot(&dir.join(format!("{page}-{name}.bmp")), Kind::Start) };
+    let path = |exe: &str| format!(r"C:\Windows\System32\{exe}.exe");
+    let app = |name: &str, exe: &str| AppEntry::new(name.into(), crate::wide(&path(exe)), false);
+    *lock_apps() = vec![app("Bloc de notas", "notepad"), app("Calculadora", "calc"), app("Conexión a Escritorio remoto", "mstsc"), app("VRChat Creator Companion", "charmap"), app("Paint", "mspaint"), app("Terminal", "cmd")];
+    APPS_GEN.fetch_add(1, Release);
+    let exes = ["notepad", "calc", "mstsc", "charmap", "mspaint", "cmd", "taskmgr"];
+    let mut items: Vec<StartItem> = exes.iter().map(|e| StartItem::App(path(e))).collect();
+    items.push(StartItem::Group { name: "Juegos".into(), apps: exes[..4].iter().map(|e| path(e)).collect() });
+    lock_pins().items = items;
+    exes.iter().for_each(|e| ICONS.with_borrow_mut(|m| { let p = crate::wide(&path(e)); let mut ic = null_mut(); windows_sys::Win32::UI::Shell::ExtractIconExW(p.as_ptr(), 0, &mut ic, null_mut(), 1); m.insert(p, ic); }));
+    let set = |o: crate::Opt, v: u32| crate::opt_vals()[o as usize].store(v, Relaxed);
+    set(crate::Opt::StartRecent, 2);
+    POWER_MENU.set(true);
+    OVER.set(Some(Act::Power(3)));
+    shot("startmenu");
+    POWER_MENU.set(false);
+    OVER.set(Some(Act::PinItem(3)));
+    SCALE.set(1.0);
+    shot("start");
+    SCALE.set(1.5);
+    OVER.set(None);
+    POWER_MENU.set(false);
+    set(crate::Opt::NoStartAll, 1);
+    CONFIRM.set(3);
+    shot("startask");
+    CONFIRM.set(-1);
+    set(crate::Opt::NoStartAll, 0);
+    lock_pins().items.clear();
 }

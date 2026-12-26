@@ -149,7 +149,8 @@ enum Act {
     PinGroupTitle, // editable group title inside an open Pinned Group card
     PinGroupMember(usize), // member tile inside an open Pinned Group card
     Power(u8),  // 0 lock, 1 sleep, 2 restart, 3 shut down, 4 hibernate
-    PowerMenu,   // Win7 Start: the shut-down button's arrow opens the power menu
+    PowerMenu,   // the power menu: Win7 Start's arrow, the one power button of the plain Start
+    StartEdit,   // the pencil at the top of Start's list: its settings
     PowerMenuClose, // Win7 Start: a click beside the open power menu closes it
     PowerGo(u8), // the question that follows a power button: yes
     PowerNo,     // ...and no
@@ -206,9 +207,9 @@ const RECLAIM_TIMER: usize = 8; // reclaims focus from stock Start when it brief
 const WM_APP_APPS: u32 = WM_APP + 21;
 
 /// Start's height below its app list: the gap and the power buttons.
-const START_FOOT: i32 = 112;
+const START_FOOT: i32 = 64;
 const GRID_COLS: usize = 6;
-const GRID_H: i32 = 82;
+const GRID_H: i32 = 84;
 
 
 const GROUP: &str = "group:";

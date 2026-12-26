@@ -144,8 +144,8 @@ mod fly_tests {
         }
         assert_eq!(rows_in(640, 128), ROWS); // the usual panel: ten rows under the store banner
         assert_eq!(rows_in(640, 66), ROWS, "no banner: still ten, the panel keeps its size");
-        assert_eq!(rows_in(480, 128), 6); // 1600x1200 at 200 %: a shorter panel, the search field stays on screen
-        assert_eq!(rows_in(128 + 112 + 3 * 40, 128), 3);
+        assert_eq!(rows_in(480, 128), 7); // 1600x1200 at 200 %: a shorter panel, the search field stays on screen
+        assert_eq!(rows_in(128 + 64 + 3 * 40, 128), 3);
         assert_eq!(rows_in(100, 128), 0, "nonsense in, nothing out");
     }
 
@@ -404,18 +404,18 @@ mod tile_tests {
         let _lock = POWER_OPT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let _guard = HideStartPowerGuard::set(0);
         CONFIRM.set(-1);
-        for p in power_order() {
+        for p in power_order().into_iter().filter(|p| matches!(p, 2 | 3 | 5)) {
             let at = |a| rects(Kind::Start).into_iter().find(|&(_, v)| v == a).unwrap().0;
-            let icon = at(Act::Power(p));
-            // Only dispatch the icon and Cancel. Never execute the action under test.
+            let icon = at(Act::PowerMenu);
+            // Only dispatch what asks, and Cancel. Never execute the action under test.
             unsafe { run_act(Act::Power(p), icon, icon.left) };
             assert_eq!(CONFIRM.get(), p as i32);
-            assert!(!rects(Kind::Start).iter().any(|(_, a)| matches!(a, Act::Power(_))));
+            assert!(!rects(Kind::Start).iter().any(|(_, a)| *a == Act::PowerMenu));
             let cancel = at(Act::PowerNo);
             assert!(at(Act::PowerGo(p)).right < cancel.left);
             unsafe { run_act(Act::PowerNo, cancel, cancel.left) };
             assert_eq!(CONFIRM.get(), -1);
-            assert_eq!(rects(Kind::Start).iter().filter(|(_, a)| matches!(a, Act::Power(_))).count(), power_order().len());
+            at(Act::PowerMenu);
         }
     }
 
@@ -462,7 +462,7 @@ mod tile_tests {
         assert_eq!(filtered, crate::visible_start_power(base_power_order(), mask));
         let (w, h) = super::size(Kind::Start);
         let prects = power_rects(w, h);
-        assert_eq!(prects.len(), filtered.len());
+        assert_eq!(prects.len(), if crate::mac() { filtered.len() } else { 1 });
         assert!(prects.iter().all(|(rc, _)| rc.right > rc.left && rc.bottom > rc.top));
         assert_eq!(win7::power_menu_rows(w, h, filtered.len()), filtered.len().min(win7::power_menu_rows(w, h, 16)));
 

@@ -1,7 +1,7 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 
 use super::*;
-use super::start_tiles::{lerp_rect, tile_inset, subtle_hover, accent_argb, draw_stack_on_outline, draw_pin_tile, draw_drag_ghost, draw_start_footer};
+use super::start_tiles::{TILE_ICON, TILE_ICON_Y, tile_name, lerp_rect, subtle_hover, accent_argb, draw_stack_on_outline, draw_pin_tile, draw_drag_ghost, draw_power_menu, draw_start_footer};
 
 #[allow(clippy::too_many_arguments)]
 pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32, f_txt: HFONT, f_small: HFONT, f_glyph: HFONT, f_semi: HFONT, f_title: HFONT, f_label: HFONT) {
@@ -28,22 +28,6 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
         text(dc, "\u{E765}", kr, if hot(ka) { pal().text } else { pal().dim }, DT_CENTER);
         SelectObject(dc, f_txt);
     }
-    // Optional mod store banner
-    if store_on() && RectVisible(dc, &r(20, start_top(), w - 20, start_top() + 52)) != 0 {
-        let (sr, sa) = (r(20, start_top(), w - 20, start_top() + 52), Act::Store);
-        let tint = mix(card, pal().accent, 0.16);
-        g(sa, sr, tint, mix(tint, pal().accent, 0.12), sc(12));
-        fill(dc, RECT { left: sr.left, top: sr.top + sc(12), right: sr.left + sc(3), bottom: sr.bottom - sc(12) }, pal().accent, sc(3));
-        SelectObject(dc, f_glyph);
-        text(dc, "\u{E719}", RECT { left: sr.left + sc(14), right: sr.left + sc(46), ..sr }, pal().accent, DT_CENTER);
-        SelectObject(dc, f_txt);
-        text(dc, t!("Магазин модов", "Mod store", ar: "متجر الإضافات", ja: "MOD ストア", pt: "Loja de mods", zh: "模组商店", es: "Tienda de mods", de: "Mod-Store", fr: "Boutique de mods", tr: "Mod mağazası", tw: "模組商店", uk: "Магазин модів"), RECT { left: sr.left + sc(56), top: sr.top + sc(6), right: sr.right - sc(40), bottom: sr.top + sc(28) }, pal().text, DT_LEFT);
-        SelectObject(dc, f_small);
-        text(dc, t!("Фишки от сообщества, проверенные модератором", "Features from the community, checked by a moderator", ar: "ميزات من المجتمع، فحصها مشرف", ja: "コミュニティ製の機能、モデレーター確認済み", pt: "Recursos da comunidade, verificados por um moderador", zh: "社区制作的功能，经审核员审核", es: "Funciones de la comunidad, revisadas por un moderador", de: "Funktionen aus der Community, von einem Moderator geprüft", fr: "Fonctionnalités proposées par la communauté et vérifiées par un modérateur", tr: "Topluluk özellikleri, moderatör kontrolünden geçmiş", tw: "社群製作的功能，經審核員審查", uk: "Фішки від спільноти, перевірені модератором"), RECT { left: sr.left + sc(56), top: sr.top + sc(27), right: sr.right - sc(40), bottom: sr.bottom - sc(6) }, pal().dim, DT_LEFT);
-        SelectObject(dc, f_txt);
-        text(dc, "›", RECT { left: sr.right - sc(36), right: sr.right - sc(12), ..sr }, pal().dim, DT_CENTER);
-    }
-
     let active_drag = PIN_DRAG.get().filter(|d| d.active);
     let drag_on = active_drag.is_some();
     let sy = SCROLL_Y.get();
@@ -99,7 +83,6 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
                 if RectVisible(dc, &rc) == 0 {
                     continue; // scrolled away, or not part of this frame
                 }
-                let box_rc = tile_inset(rc);
                 let pulse = match item {
                     crate::start_pins::StartItem::App(path) => JUST.with_borrow(|j| {
                         let age = now_ms().saturating_sub(j.1) as f32 / 1200.0;
@@ -111,11 +94,11 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
                 let base = if sel { mix(pal().bg, pal().accent, 0.12) } else { pal().bg };
                 if pulse > 0.0 || sel {
                     BUSY.set(BUSY.get() || pulse > 0.0);
-                    fill(dc, box_rc, mix(base, pal().accent, 0.45 * pulse), sc(8));
+                    fill(dc, rc, mix(base, pal().accent, 0.45 * pulse), sc(8));
                 }
                 let is_hot = !drag_on && over == Some(Act::PinItem(*idx));
-                row_glow(dc, 2_000_000 + *idx as i32, is_hot, box_rc, base, if sel { mix(hov, pal().accent, 0.16) } else { hov }, sc(8));
-                draw_pin_tile(dc, rc, item, &apps, card, f_small, f_txt, px);
+                row_glow(dc, 2_000_000 + *idx as i32, is_hot, rc, base, if sel { mix(hov, pal().accent, 0.16) } else { hov }, sc(8));
+                draw_pin_tile(dc, rc, item, &apps, card, f_small, f_txt);
             }
             StartNode::AppRow { idx, left, top, right, bottom, tile } => {
                 let rc = start_node_rect(*left, *top, *right, *bottom, sy);
@@ -123,7 +106,6 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
                     continue; // scrolled away, or not part of this frame
                 }
                 let Some(app) = f.get(*idx).and_then(|&ai| apps.get(ai)) else { continue };
-                let box_rc = if *tile { tile_inset(rc) } else { rc };
                 let pulse = JUST.with_borrow(|j| {
                     let age = now_ms().saturating_sub(j.1) as f32 / 1200.0;
                     if age < 1.0 && !j.0.is_empty() && app.path == wide(&j.0) { (1.0 - age) * (1.0 - age) } else { 0.0 }
@@ -132,43 +114,53 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
                 let base = if sel { mix(pal().bg, pal().accent, 0.12) } else { pal().bg };
                 if pulse > 0.0 || sel {
                     BUSY.set(BUSY.get() || pulse > 0.0);
-                    fill(dc, box_rc, mix(base, pal().accent, 0.45 * pulse), sc(8));
+                    fill(dc, rc, mix(base, pal().accent, 0.45 * pulse), sc(8));
                 }
                 let is_hot = !drag_on && over == Some(Act::App(*idx));
-                row_glow(dc, 3_000_000 + *idx as i32, is_hot, box_rc, base, if sel { mix(hov, pal().accent, 0.16) } else { hov }, sc(8));
+                row_glow(dc, 3_000_000 + *idx as i32, is_hot, rc, base, if sel { mix(hov, pal().accent, 0.16) } else { hov }, sc(8));
                 if sel && !*tile {
                     fill(dc, RECT { left: rc.left, top: rc.top + sc(10), right: rc.left + sc(3), bottom: rc.bottom - sc(10) }, pal().accent, sc(3));
                 }
                 let recent = layout.horizontal_recent && *idx < layout.recent_count;
-                let icon_size = if recent { px.min(sc(28)).min((rc.right - rc.left - sc(8)).max(1)) } else { px };
+                let icon_size = if recent { px.min(sc(28)).min((rc.right - rc.left - sc(8)).max(1)) } else if *tile { sc(TILE_ICON) } else { px };
                 let folder = app.path_str.strip_prefix(GROUP);
-                if folder.is_some() {
-                    SelectObject(dc, f_glyph);
-                    let at = if *tile { RECT { top: rc.top + sc(8), bottom: rc.top + sc(16) + px, ..rc } } else { RECT { left: rc.left + sc(8), right: rc.left + sc(44), ..rc } };
-                    text(dc, if folder == Some(lock_open_group().as_str()) { "\u{E70D}" } else { "\u{E8B7}" }, at, pal().accent, DT_CENTER);
-                    SelectObject(dc, f_txt);
-                } else {
-                    let ic = cached_icon(&app.path, px);
-                    if !ic.is_null() {
-                        let (ix, iy) = if *tile { ((rc.left + rc.right - icon_size) / 2, rc.top + sc(if recent { 7 } else { 12 })) } else { (rc.left + sc(13), (rc.top + rc.bottom - icon_size) / 2) };
-                        crate::mac::draw_icon(dc, ic, ix as f32, iy as f32, icon_size as f32, 0.0);
-                    }
+                // a folder of apps has the shell's own folder icon, that of a plain directory
+                let ic = if folder.is_some() { cached_icon(&wide(&std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())), px) } else { cached_icon(&app.path, px) };
+                if !ic.is_null() {
+                    let (ix, iy) = if *tile { ((rc.left + rc.right - icon_size) / 2, rc.top + sc(if recent { 7 } else { TILE_ICON_Y })) } else { (rc.left + sc(13), (rc.top + rc.bottom - icon_size) / 2) };
+                    crate::mac::draw_icon(dc, ic, ix as f32, iy as f32, icon_size as f32, 0.0);
                 }
                 if *tile {
                     SelectObject(dc, f_small);
-                    let inset = sc(6).min((rc.right - rc.left) / 4);
-                    let label_top = rc.top + sc(if recent { 12 } else { 16 }) + icon_size;
-                    text(dc, &app.name, RECT { left: rc.left + inset, top: label_top, right: rc.right - inset, bottom: rc.bottom - sc(6) }, pal().text, DT_CENTER);
+                    if recent {
+                        let inset = sc(6).min((rc.right - rc.left) / 4);
+                        text(dc, &app.name, RECT { left: rc.left + inset, top: rc.top + sc(12) + icon_size, right: rc.right - inset, bottom: rc.bottom - sc(6) }, pal().text, DT_CENTER);
+                    } else {
+                        tile_name(dc, rc, &app.name);
+                    }
                     SelectObject(dc, f_txt);
                     continue;
                 }
                 text(dc, &app.name, RECT { left: rc.left + sc(52), top: rc.top, right: rc.right - sc(110), bottom: rc.bottom }, pal().text, DT_LEFT);
+                if let Some(folder) = folder {
+                    SelectObject(dc, f_glyph);
+                    text(dc, if folder == lock_open_group().as_str() { "\u{E70E}" } else { "\u{E70D}" }, RECT { left: rc.right - sc(44), right: rc.right - sc(10), ..rc }, pal().dim, DT_CENTER);
+                    SelectObject(dc, f_txt);
+                    continue;
+                }
                 SelectObject(dc, f_small);
                 let kind = if sel && !q.is_empty() { "Enter ↵" } else if app.is_store { t!("Приложение", "App", ar: "تطبيق", ja: "アプリ", pt: "App", zh: "应用", es: "Aplicación", fr: "Application", tr: "Uygulama", tw: "應用程式", uk: "Програма") } else { "" };
                 text(dc, kind, RECT { left: rc.right - sc(110), top: rc.top, right: rc.right - sc(14), bottom: rc.bottom }, pal().dim, DT_RIGHT);
                 SelectObject(dc, f_txt);
             }
         }
+    }
+
+    if let Some(rc) = edit_rect(w).filter(|_| !layout.nodes.is_empty()) {
+        glow(dc, 5_000_000, hot(Act::StartEdit), rc, pal().bg, hov, sc(6));
+        SelectObject(dc, f_glyph);
+        text(dc, "\u{E70F}", rc, if hot(Act::StartEdit) { pal().text } else { pal().dim }, DT_CENTER);
+        SelectObject(dc, f_txt);
     }
 
     if let Some((target, crate::start_pins::DropAction::StackOn(_), target_rc)) = drop_preview {
@@ -179,19 +171,20 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
 
     RestoreDC(dc, saved);
     if RectVisible(dc, &r(0, vp_bot, w, h)) != 0 {
-        draw_start_footer(dc, w, h, f_glyph, f_small, over);
+        draw_start_footer(dc, w, h, f_glyph, f_small, f_txt, over);
     }
+    draw_power_menu(dc, w, h, f_glyph, f_txt, over);
 
     if q.is_empty() {
-        paint_open_group(dc, w, h, &apps, card, f_small, f_txt, f_title, px, active_drag);
+        paint_open_group(dc, w, h, &apps, card, f_small, f_txt, f_title, active_drag);
         if let Some(d) = active_drag {
-            draw_drag_ghost(dc, d, &pin_items, &apps, card, f_small, f_txt, px);
+            draw_drag_ghost(dc, d, &pin_items, &apps, card, f_small, f_txt);
         }
     }
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(in crate::fly::draw) unsafe fn paint_open_group(dc: HDC, w: i32, h: i32, apps: &[AppEntry], card: u32, f_small: HFONT, f_txt: HFONT, f_title: HFONT, px: i32, active_drag: Option<PinDrag>) {
+pub(in crate::fly::draw) unsafe fn paint_open_group(dc: HDC, w: i32, h: i32, apps: &[AppEntry], card: u32, f_small: HFONT, f_txt: HFONT, f_title: HFONT, active_drag: Option<PinDrag>) {
     let Some((og, gname, members)) = open_group_snapshot() else { return };
     let over = OVER.get();
     let drag_on = active_drag.is_some();
@@ -270,15 +263,14 @@ pub(in crate::fly::draw) unsafe fn paint_open_group(dc: HDC, w: i32, h: i32, app
         }
         let (gx, gy) = tile_glide_offset(&group_member_glide_key(mpath), now);
         let mrc = RECT { left: mrc.left + gx, top: mrc.top + gy, right: mrc.right + gx, bottom: mrc.bottom + gy };
-        let box_rc = tile_inset(mrc);
         let sel = !renaming && !drag_on && j == og.sel;
         let base = if sel { mix(card, pal().accent, 0.14) } else { card };
         if sel {
-            fill(dc, box_rc, base, sc(8));
+            fill(dc, mrc, base, sc(8));
         }
-        glow(dc, 4_000_000 + j as i32, !drag_on && over == Some(Act::PinGroupMember(j)), box_rc, base, if sel { mix(card, pal().accent, 0.22) } else { mix(card, pal().text, 0.06) }, sc(8));
+        glow(dc, 4_000_000 + j as i32, !drag_on && over == Some(Act::PinGroupMember(j)), mrc, base, if sel { mix(card, pal().accent, 0.22) } else { mix(card, pal().text, 0.06) }, sc(8));
         let item = crate::start_pins::StartItem::App(mpath.clone());
-        draw_pin_tile(dc, mrc, &item, apps, card, f_small, f_txt, px);
+        draw_pin_tile(dc, mrc, &item, apps, card, f_small, f_txt);
     }
 
     // Compact scroll thumb when the group has more rows than fit in the card.

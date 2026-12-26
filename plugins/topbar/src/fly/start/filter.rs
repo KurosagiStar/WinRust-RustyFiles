@@ -19,6 +19,14 @@ pub(in crate::fly) fn clear_windows_recent() {
     WINDOWS_RECENT.with_borrow_mut(Vec::clear);
 }
 
+pub(in crate::fly) fn is_windows_recent(path: &str) -> bool {
+    WINDOWS_RECENT.with_borrow(|v| v.contains(&path.to_lowercase()))
+}
+
+pub(in crate::fly) fn forget_windows_recent(path: &str) {
+    WINDOWS_RECENT.with_borrow_mut(|v| v.retain(|p| *p != path.to_lowercase()));
+}
+
 fn note_windows_recent(path: &str) {
     if crate::start_mac() || crate::start_recent_layout() == crate::StartRecentLayout::Off {
         return;
@@ -87,6 +95,7 @@ pub(in crate::fly) fn filtered() -> Vec<usize> {
     let (mut all, mut seg) = filtered_all();
     if !crate::start_mac() {
         (all, seg) = windows_recent(all);
+        if crate::opt(crate::Opt::NoStartAll) != 0 && !crate::start_win7() && QUERY.with_borrow(|q| q.is_empty()) { all.truncate(seg.n); }
     }
     if !(crate::start_mac() && i18n::style::glass_cfg().favorites) || !QUERY.with_borrow(|q| q.is_empty()) {
         SEG.set(seg);

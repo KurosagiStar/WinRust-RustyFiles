@@ -4,13 +4,13 @@
 use super::*;
 
 pub(super) const START_HEADER_H: i32 = 34;
-pub(super) const PIN_H: i32 = 86;
+pub(super) const PIN_H: i32 = 84; // with Start 600 wide a tile is 96 x 84, as in Windows 11
 pub(super) const LIST_H: i32 = 40;
 const RECENT_H: i32 = 64;
 pub(super) const LETTER_H: i32 = 24;
 pub(super) const SECTION_GAP: i32 = 20;
 pub(super) const GROUP_COLS: usize = 4;
-pub(super) const GROUP_CARD_W: i32 = 400;
+pub(super) const GROUP_CARD_W: i32 = 416;
 pub(super) const GROUP_TITLE_H: i32 = 48;
 pub(super) const GROUP_ANIM_MS: f32 = 140.0;
 pub(super) const TILE_GLIDE_MS: f32 = 220.0;
@@ -143,7 +143,7 @@ mod layout;
 mod nav;
 mod rename;
 
-pub(in crate::fly) use layout::{visible_pin_count, clamp_start_scroll, clip_to_vp, max_scroll_y, start_layout, start_node_rect, start_vp_bottom};
+pub(in crate::fly) use layout::{visible_pin_count, clamp_start_scroll, clip_to_vp, edit_rect, max_scroll_y, start_layout, start_node_rect, start_vp_bottom};
 pub(in crate::fly) use nav::{activate_start_sel, app_name_for_path, launch_path, move_start_sel, open_pin_group_at};
 pub(in crate::fly) use group::{activate_pin_group_sel, char_byte_idx, close_pin_group, end_group_rename_drag, group_card_rect, group_member_rect, group_title_rect, group_visible_rows, move_pin_group_sel, open_group_snapshot, scroll_pin_group};
 pub(in crate::fly) use rename::{commit_group_rename, handle_group_rename_char, handle_group_rename_key, handle_group_rename_move, start_group_rename};

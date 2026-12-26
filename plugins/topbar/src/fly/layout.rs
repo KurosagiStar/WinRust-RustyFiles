@@ -230,7 +230,7 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
                     let top = fav_y() + fav_h() + LINK_PAD;
                     v.extend(links().into_iter().enumerate().map(|(j, i)| (r(w - SIDE_W, top + LINK_H * j as i32, w - 12, top + LINK_H * (j as i32 + 1)), Act::Link(i as u8))));
                 }
-                v.extend(power_rects(w, h));
+                if crate::mac() { v.extend(power_rects(w, h)); } else { v.extend(foot_rects(w, h)); v.extend(edit_rect(w).map(|rc| (rc, Act::StartEdit))); }
                 if show_start_search() { v.push((r(w - 58, 24, w - 26, 52), Act::Keyboard)); } // inside the search field, at its right end
                 if fav_on() {
                     let tw = (w - 32) / FAV_N as i32;
@@ -253,6 +253,10 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
                         }
                     }
                 }
+            }
+            if !crate::start_win7() && let Some((_, rows)) = foot_menu(w, h) {
+                v.push((r(0, 0, w, h), Act::PowerMenuClose));
+                v.extend(rows);
             }
             // Win7: the open group card lies over the two columns, so its hit rects come last (act_at searches backwards).
             if crate::start_win7() && QUERY.with_borrow(|q| q.is_empty()) {

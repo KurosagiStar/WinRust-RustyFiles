@@ -22,8 +22,13 @@ pub(super) fn lerp_rect(a: RECT, b: RECT, t: f32) -> RECT {
     RECT { left: lerp(a.left, b.left), top: lerp(a.top, b.top), right: lerp(a.right, b.right), bottom: lerp(a.bottom, b.bottom) }
 }
 
-pub(super) fn tile_inset(rc: RECT) -> RECT {
-    RECT { left: rc.left + sc(4), top: rc.top + sc(3), right: rc.right - sc(4), bottom: rc.bottom - sc(3) }
+// A tile as in Windows 11: a 32 px icon 12 px down, the name 48 px down on up to two lines.
+pub(super) const TILE_ICON: i32 = 32;
+pub(super) const TILE_ICON_Y: i32 = 12;
+
+pub(super) unsafe fn tile_name(dc: HDC, rc: RECT, name: &str) {
+    let at = RECT { left: rc.left + sc(4), top: rc.top + sc(48), right: rc.right - sc(4), bottom: rc.top + sc(81) };
+    winrust_common::dwrite::draw_text(dc, name, at, pal().text, DT_CENTER | DT_WORDBREAK | DT_NOPREFIX | DT_END_ELLIPSIS);
 }
 
 pub(super) fn subtle_hover() -> u32 {
@@ -40,20 +45,21 @@ pub(super) unsafe fn draw_stack_on_outline(dc: HDC, target_rc: RECT) {
     fill_outline_alpha(dc, inset(target_rc, sc(4)), accent_argb(0x26), accent_argb(0xCC), sc(2).max(1) as f32, sc(8));
 }
 
-pub(super) unsafe fn draw_pin_tile(dc: HDC, rc: RECT, item: &crate::start_pins::StartItem, apps: &[AppEntry], card: u32, f_small: HFONT, f_txt: HFONT, px: i32) {
+pub(super) unsafe fn draw_pin_tile(dc: HDC, rc: RECT, item: &crate::start_pins::StartItem, apps: &[AppEntry], card: u32, f_small: HFONT, f_txt: HFONT) {
+    let px = sc(TILE_ICON);
     match item {
         crate::start_pins::StartItem::App(path) => {
             let wpath = wide(path);
             let ic = cached_icon(&wpath, px);
             if !ic.is_null() {
-                crate::mac::draw_icon(dc, ic, ((rc.left + rc.right - px) / 2) as f32, (rc.top + sc(12)) as f32, px as f32, 0.0);
+                crate::mac::draw_icon(dc, ic, ((rc.left + rc.right - px) / 2) as f32, (rc.top + sc(TILE_ICON_Y)) as f32, px as f32, 0.0);
             }
             SelectObject(dc, f_small);
-            text(dc, &app_name_for_path(apps, path), RECT { left: rc.left + sc(6), top: rc.top + sc(16) + px, right: rc.right - sc(6), bottom: rc.bottom - sc(6) }, pal().text, DT_CENTER);
+            tile_name(dc, rc, &app_name_for_path(apps, path));
             SelectObject(dc, f_txt);
         }
         crate::start_pins::StartItem::Group { name, apps: members } => {
-            let box_sz = (px + sc(8)).clamp(sc(36), sc(46));
+            let box_sz = sc(TILE_ICON + 8);
             let bx = (rc.left + rc.right - box_sz) / 2;
             let by = rc.top + sc(8);
             let box_rc = RECT { left: bx, top: by, right: bx + box_sz, bottom: by + box_sz };
@@ -72,14 +78,14 @@ pub(super) unsafe fn draw_pin_tile(dc: HDC, rc: RECT, item: &crate::start_pins::
                 }
             }
             SelectObject(dc, f_small);
-            text(dc, name, RECT { left: rc.left + sc(6), top: box_rc.bottom + sc(4), right: rc.right - sc(6), bottom: rc.bottom - sc(6) }, pal().text, DT_CENTER);
+            tile_name(dc, rc, name);
             SelectObject(dc, f_txt);
         }
     }
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) unsafe fn draw_drag_ghost(dc: HDC, d: PinDrag, pin_items: &[crate::start_pins::StartItem], apps: &[AppEntry], card: u32, f_small: HFONT, f_txt: HFONT, px: i32) {
+pub(super) unsafe fn draw_drag_ghost(dc: HDC, d: PinDrag, pin_items: &[crate::start_pins::StartItem], apps: &[AppEntry], card: u32, f_small: HFONT, f_txt: HFONT) {
     let dragged_item = match d.src {
         PinDragSrc::Top(idx) => pin_items.get(idx).cloned(),
         PinDragSrc::Member { group, member } => pin_items.get(group).and_then(|it| match it {
@@ -93,23 +99,41 @@ pub(super) unsafe fn draw_drag_ghost(dc: HDC, d: PinDrag, pin_items: &[crate::st
     if GetCursorPos(&mut cur) == 0 || ScreenToClient(FH.get(), &mut cur) == 0 {
         cur = POINT { x: d.cur.0, y: d.cur.1 };
     }
-    let (gw, gh) = (sc(86), sc(PIN_H));
+    let (gw, gh) = (sc(96), sc(PIN_H));
     let ghost = RECT { left: cur.x - gw / 2, top: cur.y - gh / 2, right: cur.x + gw / 2, bottom: cur.y + gh / 2 };
     winrust_common::dwrite::flush_text_frame();
     fill_alpha(dc, RECT { left: ghost.left - sc(2), top: ghost.top + sc(4), right: ghost.right + sc(2), bottom: ghost.bottom + sc(8) }, 0x5500_0000, sc(12));
     surface(dc, ghost, mix(card, pal().accent, 0.14), sc(10));
-    draw_pin_tile(dc, ghost, &item, apps, card, f_small, f_txt, px);
+    draw_pin_tile(dc, ghost, &item, apps, card, f_small, f_txt);
 }
 
-pub(super) unsafe fn draw_start_footer(dc: HDC, w: i32, h: i32, f_glyph: HFONT, f_small: HFONT, over: Option<Act>) {
-    let n = power_order().len() as i32;
-    for (rc, a) in power_rects(w, h) {
+pub(super) unsafe fn draw_start_footer(dc: HDC, w: i32, h: i32, f_glyph: HFONT, f_small: HFONT, f_txt: HFONT, over: Option<Act>) {
+    let note = NOTE.with_borrow(|n| n.clone());
+    let hint = foot_hint(over, CONFIRM.get(), &note);
+    let mut room = r(24, h - 52, w - 274, h - 12); // beside the question's two buttons
+    for (rc, a) in foot_rects(w, h) {
         let key = rc.top * 4096 + rc.left + 1_000_000;
         match a {
-            Act::Power(p) => {
+            Act::PowerMenu | Act::Store | Act::Link(_) => {
                 glow(dc, key, over == Some(a), rc, pal().bg, pal().hover, sc(8));
                 SelectObject(dc, f_glyph);
-                text(dc, power_face(p).0, rc, pal().text, DT_CENTER);
+                let glyph = match a { Act::Link(i) => i18n::style::START_LINKS[i as usize].0, Act::Store => "\u{E719}", _ => "\u{E7E8}" };
+                text(dc, glyph, rc, pal().text, DT_CENTER);
+            }
+            // who is signed in; a hint takes the name's place while there is one
+            Act::Settings(_) => {
+                room = RECT { left: rc.left + sc(8), ..rc };
+                if hint.is_empty() {
+                    glow(dc, key, over == Some(a), rc, pal().bg, pal().hover, sc(8));
+                    let (ax, ay, d) = (rc.left + sc(8), rc.top + sc(6), sc(28));
+                    if !crate::mac::draw_avatar(dc, ax as f32, ay as f32, d as f32) {
+                        fill(dc, RECT { left: ax, top: ay, right: ax + d, bottom: ay + d }, mix(pal().bg, pal().text, 0.12), d);
+                        SelectObject(dc, f_glyph);
+                        text(dc, "\u{E77B}", RECT { left: ax, top: ay, right: ax + d, bottom: ay + d }, pal().dim, DT_CENTER);
+                    }
+                    SelectObject(dc, f_txt);
+                    text(dc, &crate::mac::user_name(), RECT { left: ax + d + sc(10), right: rc.right - sc(8), ..rc }, pal().text, DT_LEFT | DT_END_ELLIPSIS);
+                }
             }
             // the question after a power button: the red button does it (red even at rest), the other leaves it
             Act::PowerGo(p) => {
@@ -130,20 +154,34 @@ pub(super) unsafe fn draw_start_footer(dc: HDC, w: i32, h: i32, f_glyph: HFONT, 
         }
     }
     SelectObject(dc, f_small);
-    let note = NOTE.with_borrow(|n| n.clone());
-    let hint = power_hint(over, CONFIRM.get(), &note, || std::env::var("USERNAME").unwrap_or_default());
-    let (room, ink) = if asks_power() { (274, pal().text) } else { (16 + 44 * n + 8, pal().dim) }; // what the buttons take
-    text(dc, &hint, r(24, h - 52, w - room, h - 12), ink, DT_LEFT);
+    text(dc, &hint, room, if asks_power() { pal().text } else { pal().dim }, DT_LEFT | DT_END_ELLIPSIS);
 }
 
-fn power_hint(over: Option<Act>, confirm: i32, note: &str, user: impl FnOnce() -> String) -> String {
-    if let Some(Act::Power(p)) = over {
-        return power_face(p).1.to_string();
+/// The power menu, over the list.
+pub(super) unsafe fn draw_power_menu(dc: HDC, w: i32, h: i32, f_glyph: HFONT, f_txt: HFONT, over: Option<Act>) {
+    let Some((menu, rows)) = foot_menu(w, h) else { return };
+    let card = card();
+    winrust_common::dwrite::flush_text_frame(); // the card covers the names under it
+    surface(dc, menu, card, sc(10));
+    for (rc, a) in rows {
+        let Act::Power(p) = a else { continue };
+        if over == Some(a) { fill(dc, rc, mix(card, pal().text, 0.08), sc(6)); }
+        let (glyph, label) = power_face(p);
+        SelectObject(dc, f_glyph);
+        text(dc, glyph, RECT { left: rc.left + sc(8), right: rc.left + sc(36), ..rc }, pal().text, DT_CENTER);
+        SelectObject(dc, f_txt);
+        text(dc, label, RECT { left: rc.left + sc(46), right: rc.right - sc(8), ..rc }, pal().text, DT_LEFT | DT_END_ELLIPSIS);
     }
-    match confirm {
-        p @ 0..=6 => crate::power_question(p as u8).to_string(),
-        _ if !note.is_empty() => note.to_string(),
-        _ => user(),
+}
+
+/// What the foot says in place of the user's name: the question, what the button under the pointer is, or a note.
+fn foot_hint(over: Option<Act>, confirm: i32, note: &str) -> String {
+    match (confirm, over) {
+        (p @ 0..=6, _) => crate::power_question(p as u8).to_string(),
+        (_, Some(Act::Link(i))) => place_label(i as usize).to_string(),
+        (_, Some(Act::Store)) => t!("Магазин модов", "Mod store", ar: "متجر الإضافات", ja: "MOD ストア", pt: "Loja de mods", zh: "模组商店", es: "Tienda de mods", de: "Mod-Store", fr: "Boutique de mods", tr: "Mod mağazası", tw: "模組商店", uk: "Магазин модів").to_string(),
+        (_, Some(Act::PowerMenu)) => t!("Питание", "Power", ar: "الطاقة", ja: "電源", pt: "Energia", zh: "电源", es: "Energía", de: "Ein/Aus", fr: "Marche/Arrêt", tr: "Güç", tw: "電源", uk: "Живлення").to_string(),
+        _ => note.to_string(),
     }
 }
 
@@ -152,16 +190,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn start_power_hint_labels_all_buttons_including_switch_user() {
-        let labels: Vec<String> = (0..=6u8).map(|p| power_hint(Some(Act::Power(p)), -1, "", || panic!("user lookup"))).collect();
-        for (i, a) in labels.iter().enumerate() {
-            assert_eq!(a, power_face(i as u8).1);
-            assert!(labels.iter().skip(i + 1).all(|b| a != b), "duplicate hover hint: {labels:?}");
-        }
-        for p in 0..=6i32 {
-            assert_eq!(power_hint(None, p, "note", || panic!("user lookup")), crate::power_question(p as u8));
-        }
-        assert_eq!(power_hint(None, -1, "note", || panic!("user lookup")), "note");
-        assert_eq!(power_hint(None, -1, "", || "u".into()), "u");
+    fn the_foot_names_what_is_under_the_pointer_and_asks_first() {
+        let names: std::collections::HashSet<String> = (0..i18n::style::START_LINKS.len()).map(|i| foot_hint(Some(Act::Link(i as u8)), -1, "")).chain([foot_hint(Some(Act::PowerMenu), -1, "")]).collect();
+        assert_eq!(names.len(), i18n::style::START_LINKS.len() + 1);
+        for p in 0..=6i32 { assert_eq!(foot_hint(Some(Act::PowerMenu), p, "note"), crate::power_question(p as u8)); }
+        assert_eq!(foot_hint(None, -1, "note"), "note");
     }
 }

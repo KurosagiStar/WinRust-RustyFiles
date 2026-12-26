@@ -120,7 +120,7 @@ pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
         y += SECTION_GAP;
     }
 
-    if query_empty {
+    if query_empty && app_count > recent_count {
         nodes.push(StartNode::SectionHeader {
             text: t!(
                 "Все",
@@ -200,6 +200,12 @@ pub(in crate::fly) fn clip_to_vp(rc: RECT) -> Option<RECT> {
     if bottom > top { Some(RECT { top, bottom, ..rc }) } else { None }
 }
 
+/// The pencil, at the right of the first heading: gone while a search is typed or that heading is scrolled away.
+pub(in crate::fly) fn edit_rect(w: i32) -> Option<RECT> {
+    let rc = start_node_rect(w - 52, 1, w - 20, START_HEADER_H - 1, SCROLL_Y.get());
+    (QUERY.with_borrow(|q| q.is_empty()) && rc.top >= sc(list_y())).then_some(rc)
+}
+
 pub(super) fn pin_tile_rect(w: i32, idx: usize) -> Option<RECT> {
     let sy = SCROLL_Y.get();
     start_layout(w).nodes.into_iter().find_map(|n| match n {
@@ -229,7 +235,7 @@ mod recent_tiles_tests {
 
     #[test]
     fn six_columns_fill_one_row_without_overflow_at_normal_and_narrow_widths() {
-        for w in [560, 320, 185, 80] {
+        for w in [600, 320, 185, 80] {
             let cols = (0..GRID_COLS).map(|i| recent_column(w, i)).collect::<Vec<_>>();
             assert!(cols.iter().all(|&(left, right)| 0 <= left && left < right && right <= w));
             assert!(cols.windows(2).all(|a| a[0].1 == a[1].0));

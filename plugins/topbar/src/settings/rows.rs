@@ -24,6 +24,21 @@ pub(super) unsafe fn rows(s: usize) -> Vec<Row> {
     v
 }
 
+/// What the plain Start lists and the places at its foot.
+pub(super) fn start_place_rows() -> Vec<Row> {
+    let mask = crate::fly::start_places_mask();
+    let redraw = || { crate::fly::preview_start_settings(); unsafe { relook(false) }; };
+    let mut v = vec![
+        toggle(t!("Список всех приложений в Пуске", "List of all apps in Start", ar: "قائمة كل التطبيقات في ابدأ", ja: "スタートにすべてのアプリの一覧", pt: "Lista de todos os apps no Iniciar", zh: "开始菜单中的所有应用列表", es: "Lista de todas las aplicaciones en Inicio", de: "Liste aller Apps im Start", fr: "Liste de toutes les applications dans Démarrer", tr: "Başlat'ta tüm uygulamalar listesi", tw: "「開始」功能表中的所有應用程式清單", uk: "Список усіх програм у Пуску"), crate::opt(Opt::NoStartAll) == 0, move || { flip(Opt::NoStartAll); redraw(); }),
+        head(t!("Кнопки внизу Пуска (до 6)", "Buttons at the foot of Start (up to 6)", ar: "أزرار أسفل قائمة ابدأ (حتى 6)", ja: "スタート下部のボタン (最大 6)", pt: "Botões na base do Iniciar (até 6)", zh: "开始菜单底部按钮（最多 6 个）", es: "Botones de abajo en Inicio (hasta 6)", de: "Schaltflächen unten im Start (bis zu 6)", fr: "Boutons en bas de Démarrer (6 au plus)", tr: "Başlat'ın altındaki düğmeler (en çok 6)", tw: "「開始」功能表底部按鈕（最多 6 個）", uk: "Кнопки внизу Пуску (до 6)")),
+    ];
+    v.extend((0..i18n::style::START_LINKS.len()).map(|i| toggle(crate::fly::place_label(i), mask & (1 << i) != 0, move || {
+        crate::fly::toggle_start_place(i);
+        redraw();
+    })));
+    v
+}
+
 /// Start menu power/session button visibility switches (backed by the `Opt::HideStartPower` bitmask).
 pub(super) fn start_power_rows() -> Vec<Row> {
     let mask = crate::opt(Opt::HideStartPower);
