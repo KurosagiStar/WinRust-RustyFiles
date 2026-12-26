@@ -10,20 +10,8 @@ pub(super) unsafe fn run_panel_act(a: Act, rect: RECT, x: i32) {
             (y, m) = if m < 1 { (y - 1, 12) } else if m > 12 { (y + 1, 1) } else { (y, m) };
             CAL.set((y, m));
         }
-        Act::Note(id) => crate::notif::dismiss(id),
-        Act::NoteOpen(id) => {
-            crate::notif::mark_seen(id);
-            if READING.get() == Some(id) {
-                READING.set(None);
-            } else if crate::notif::activate(id) {
-                crate::notif::dismiss(id);
-                close();
-            } else {
-                reset_note_scroll();
-                READING.set(Some(id));
-            }
-        }
-        Act::NoteClear => crate::notif::clear(),
+        Act::Note(_) | Act::NoteApp(_) | Act::NoteMore(_) | Act::NoteFull(_) | Act::NoteOpen(_) | Act::NoteClear | Act::NoteQuiet => notes::act(a),
+        Act::CalFold => crate::set_opt(crate::Opt::CalFolded, !notes::folded() as u32),
         Act::CalToday => {
             let t = display_now();
             CAL.set((t.wYear as i32, t.wMonth as i32));

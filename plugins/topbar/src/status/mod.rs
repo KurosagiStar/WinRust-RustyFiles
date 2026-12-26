@@ -112,6 +112,7 @@ pub(crate) unsafe fn net_icon(dc: HDC, cx: i32, cy: i32, s: i32, f_glyph: HFONT)
 }
 
 pub(crate) mod group;
+pub(crate) mod bell;
 pub(crate) mod themes;
 mod volume;
 mod wifi;

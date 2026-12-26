@@ -34,8 +34,8 @@ pub(super) fn in_view(day: (i32, i32, i32)) -> (Vec<Rem>, usize, usize) {
 
 /// The wheel at a point of the screen. true = it was over the reminders.
 pub(super) unsafe fn wheel(hw: HWND, mut pt: POINT, delta: i16) -> bool {
-    if CAL_MINI.get() || ScreenToClient(hw, &mut pt) == 0 || pt.x < 0 || pt.x >= sc(CAL_W)
-        || pt.y < sc(CAL_H) || pt.y >= sc(NOTE_Y - 2) {
+    if CAL_MINI.get() || ScreenToClient(hw, &mut pt) == 0 || pt.x < 0 || pt.x >= sc(CAL_PW)
+        || pt.y < sc(rem_y()) || pt.y >= sc(cal_h()) {
         return false;
     }
     let mut acc = WHEEL.get();

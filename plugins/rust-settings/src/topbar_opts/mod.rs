@@ -42,7 +42,7 @@ const FLAGS: &[(usize, &str, bool)] = &[
     (23, "topbar-no-network.txt", true),
     (24, "topbar-no-gear.txt", true),
     (25, "topbar-recycle-bin.txt", false),
-    (85, "topbar-desktop-button.txt", false), (86, "topbar-clipboard-button.txt", false), (87, "topbar-settings-button.txt", false),
+    (85, "topbar-desktop-button.txt", false), (86, "topbar-clipboard-button.txt", false), (87, "topbar-settings-button.txt", false), (88, "topbar-no-bell.txt", true),
     (26, "topbar-no-menu-hints.txt", true),
     (27, "topbar-widget-memory.txt", false),
     (28, "topbar-widget-gpu.txt", false),

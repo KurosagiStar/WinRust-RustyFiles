@@ -155,7 +155,8 @@ pub(super) unsafe fn paint(hw: HWND, k: Kind) {
         Kind::Quick => paint_quick(dc, k, [f_small, f_glyph, f_semi, f_gs]),
         Kind::Cal => {
             winrust_common::dwrite::begin_text_frame(dc, cr.right, cr.bottom);
-            paint_cal(dc, w, f_txt, f_small, f_glyph, f_title, f_semi, f_gs, f_label, f_tiny);
+            paint_cal(dc, w, f_txt, f_small, f_glyph, f_title, f_semi, f_gs, f_tiny);
+            if !CAL_MINI.get() { paint_notes(dc, w, &Fonts { txt: f_txt, small: f_small, glyph: f_glyph, title: f_title, semi: f_semi, gs: f_gs }); }
             winrust_common::dwrite::finish_text_frame();
             quick_time::paint(dc, f_glyph, f_txt);
         }

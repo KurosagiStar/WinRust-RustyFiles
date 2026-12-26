@@ -51,9 +51,12 @@ Done, after seeing the concept on a real screen: calmer than concept-v2.html, an
 - **Footer:** battery, output device (opens the list), pencil, settings, on the same ground as the rest.
 
 ### Notifications and calendar
-- Grouped by app: app icon and name, then a card with time, title, text and picture; `+ N notifications` unfolds the rest. Expanding a card shows its actions.
-- The month can be folded away; reminders stay below it.
-- `notif.rs` flattens a toast to one line today: title and text must be kept apart and the creation time read. The listener is not known to hand out pictures, so a screenshot's preview should come from the clipboard history (`hist/`).
+Done in `topbar`: `notif/local.rs`, `status/bell.rs`, `fly/notes.rs`, `fly/draw/pages/notes_page.rs`.
+- **Bell:** part of the clock's button, with the number not looked at yet; crossed out in do not disturb. Not on the Oxid (it has its own), Windows 7 or second-screen bars. `topbar-no-bell.txt` hides it.
+- `360px` wide. Notifications on top, then the month (it folds to its title), then reminders. The list takes the height it needs, as long as the rest fits on the screen, and scrolls.
+- Grouped by app: icon and name, then a card with time, title and up to two lines of text; the time's arrow shows all of it. `+ N` unfolds the older ones.
+- Screenshots taken by the bar are listed too, with the picture from the clipboard history (`hist/`) copied at that moment; so are the Snipping Tool's. Windows does not hand out the pictures of other toasts.
+- Not done: the pop-up over the bar is still a plain tip, now with title and text on lines of their own.
 
 ### Start (`plugins/topbar/src/fly/draw/pages/start.rs`)
 - `576px` wide; search field, pinned (6 columns, groups open over the page), recent, all apps, in one scroll.

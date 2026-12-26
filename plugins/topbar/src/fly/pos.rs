@@ -3,6 +3,7 @@
 use super::*;
 
 pub(super) const CAL_W: i32 = 330; // the calendar panel, which the month's layout is made for
+pub(super) const CAL_PW: i32 = 360; // the whole panel: the month stands in its middle
 pub(super) const CAL_H: i32 = 340; // the month
 const MONTH_PCT: i32 = 115; // the island's month alone is a little larger than the bar's calendar
 
@@ -13,12 +14,11 @@ pub(super) fn mz(v: i32) -> i32 {
 
 /// r() for the month's layout (made for CAL_W), zoomed by mz().
 pub(super) fn rm(l: i32, t: i32, rr: i32, b: i32) -> RECT {
-    r(mz(l), mz(t), mz(rr), mz(b))
+    if CAL_MINI.get() { return r(mz(l), mz(t), mz(rr), mz(b)); }
+    let (x, y) = ((CAL_PW - CAL_W) / 2, month_y());
+    r(l + x, t + y, rr + x, b + y)
 }
 pub(super) const REM_ROWS: usize = 3; // the reminders of the picked day that fit under the month
-pub(super) const REM_H: i32 = 76 + 30 * REM_ROWS as i32 + 8; // the reminders: title, input, rows
-pub(super) const NOTE_Y: i32 = CAL_H + REM_H; // the notifications start below the reminders
-pub(super) const NOTES_H: i32 = 40 + 56 * crate::notif::ROWS as i32 + 8; // the notifications below it (#126)
 
 /// Wi-Fi panel rows in logical px: (top, bottom) per network (the connected one is a taller card),
 /// y of the "Other networks" label, and the panel height.

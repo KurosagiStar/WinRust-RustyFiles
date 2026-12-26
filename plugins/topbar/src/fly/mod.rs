@@ -27,7 +27,7 @@ pub(crate) use draw::win7;
 mod hover;
 mod ime;
 mod reads;
-mod rem_rows;
+mod rem_rows; mod notes;
 mod actions;
 mod actions_panel;
 mod layout;
@@ -78,6 +78,7 @@ use menus::app_menu; // ours, not the bar's of the same name
 use draw::paint; // ours, not the bar's of the same name
 use super::*;
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::rc::Rc;
 use std::sync::{
     Condvar, Mutex, OnceLock,
     atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering::{Acquire, Relaxed, Release}},
@@ -139,6 +140,7 @@ enum Act {
     Note(u32), // dismiss this notification
     NoteOpen(u32), // read it in full (#339)
     NoteClear,
+    NoteApp(u32), NoteMore(u32), NoteFull(u32), NoteQuiet, CalFold, // of an app: all away, the others; all of its text; do not disturb; the month
     App(usize), // index into the filtered list
     StartScroll, // the strip of Start's scrollbar
     PinItem(usize), // top-level Pinned Start App or Pinned Group index

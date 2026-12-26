@@ -46,6 +46,7 @@ pub struct Entry {
     pub pinned: bool,
     protected: bool,
     order: u64,
+    at: i64, // when it was copied, in seconds since 1970
 }
 
 impl Entry {
@@ -134,6 +135,9 @@ mod clipboard;
 mod draw;
 mod layout;
 pub(crate) use layout::clamp_to_work;
+pub(crate) use draw::{paint_picture, picture_near};
+#[cfg(test)]
+pub(crate) use draw::pretend_picture;
 mod pack;
 mod panel;
 mod store;

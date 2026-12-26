@@ -89,7 +89,7 @@ pub fn push(v: &mut Vec<Entry>, content: Content) {
         let old = v.remove(i);
         (old.pinned, old.protected, if old.pinned { old.order } else { next_order })
     }).unwrap_or((false, false, next_order));
-    v.push(Entry { content, pinned, protected, order });
+    v.push(Entry { content, pinned, protected, order, at: crate::notif::local::now() });
     by_recency(v);
     trim(v);
 }

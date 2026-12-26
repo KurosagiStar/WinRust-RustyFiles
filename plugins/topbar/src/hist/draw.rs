@@ -42,6 +42,31 @@ unsafe fn draw_dib_preview(dc: HDC, thumb: &[u8], w: i32, h: i32, dst: RECT) {
     RestoreDC(dc, saved);
 }
 
+/// For the pictures of the tests: a screen's picture as if just copied.
+#[cfg(test)]
+pub(crate) fn pretend_picture() {
+    let (w, h) = (640, 360);
+    let mut dib: Vec<u8> = [40, w, h, 1 | 32 << 16, 0, 0, 0, 0, 0, 0].iter().flat_map(|v: &i32| v.to_le_bytes()).collect();
+    for y in 0..h { for x in 0..w { dib.extend([200 - (y / 3) as u8, 90 + (x / 8) as u8, if (x / 80 + y / 60) % 2 == 0 { 60 } else { 110 }, 255]); } }
+    let thumb = unsafe { super::pack::thumbnail(&dib, w, h) };
+    HIST.with_borrow_mut(|v| super::store::push(v, Content::Image { thumb, dib: super::pack::Packed::new(dib), w, h }));
+}
+
+/// The picture copied at about the time `at` (seconds since 1970), for a notification about a screenshot: its number and size.
+pub(crate) fn picture_near(at: i64) -> Option<(u64, i32, i32)> {
+    HIST.with_borrow(|v| v.iter().filter_map(|e| match e.content {
+        Content::Image { w, h, .. } if (e.at - at).abs() <= 15 => Some(((e.at - at).abs(), (e.order, w, h))),
+        _ => None,
+    }).min_by_key(|x| x.0).map(|x| x.1))
+}
+
+/// Draws the picture `order`, as large as it fits in `to`.
+pub(crate) unsafe fn paint_picture(dc: HDC, order: u64, to: RECT) {
+    HIST.with_borrow(|v| if let Some(Content::Image { thumb, w, h, .. }) = v.iter().find(|e| e.order == order).map(|e| &e.content) {
+        draw_dib_preview(dc, thumb, *w, *h, to);
+    });
+}
+
 pub(super) unsafe fn paint(hw: HWND) {
     let mut ps: PAINTSTRUCT = zeroed();
     let wdc = BeginPaint(hw, &mut ps);

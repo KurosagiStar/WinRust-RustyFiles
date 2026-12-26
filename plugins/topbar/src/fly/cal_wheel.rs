@@ -5,7 +5,7 @@ use super::actions_panel::run_panel_act;
 
 /// The wheel over the month turns its pages: up is the month before, as in the calendar of Windows.
 pub(super) unsafe fn month_wheel(hw: HWND, mut pt: POINT, wp: WPARAM) -> bool {
-    if ScreenToClient(hw, &mut pt) == 0 || !(CAL_MINI.get() || (0..sc(CAL_H)).contains(&pt.y)) {
+    if ScreenToClient(hw, &mut pt) == 0 || !(CAL_MINI.get() || (sc(month_y())..sc(rem_y())).contains(&pt.y)) {
         return false;
     }
     // a touchpad sends many small parts of a notch
@@ -26,7 +26,11 @@ fn the_wheel_over_the_month_turns_its_pages() {
     unsafe {
         let hw = CreateWindowExW(WS_EX_NOACTIVATE, wide("STATIC").as_ptr(), null(), WS_POPUP, 0, 0, 2000, 2000, null_mut(), null_mut(), GetModuleHandleW(null()), null());
         assert!(!hw.is_null());
-        let wheel = |y: i32, delta: i16| month_wheel(hw, POINT { x: 5, y }, (delta as u16 as usize) << 16);
+        let wheel = |y: i32, delta: i16| {
+            let mut pt = POINT { x: 5, y: sc(month_y()) + y };
+            ClientToScreen(hw, &mut pt); // turning a page fits the window to the panel
+            month_wheel(hw, pt, (delta as u16 as usize) << 16)
+        };
         CAL.set((2026, 1));
         assert!(wheel(5, 120)); // up
         assert_eq!(CAL.get(), (2025, 12));

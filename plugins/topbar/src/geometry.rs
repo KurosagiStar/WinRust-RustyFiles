@@ -207,9 +207,9 @@ pub(super) fn clock_w() -> i32 {
         return 0;
     }
     if vert() {
-        return paint::vert_clock_h();
+        return paint::vert_clock_h() + status::bell::slot();
     }
-    clock_width_for(mac_dock())
+    clock_width_for(mac_dock()) + status::bell::slot()
 }
 
 // Secondary bars always paint the two-line clock, even if the primary uses the dock.

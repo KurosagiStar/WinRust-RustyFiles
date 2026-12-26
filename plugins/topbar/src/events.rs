@@ -132,6 +132,7 @@ pub(super) unsafe fn view_sig() -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     crate::devbat::list().hash(&mut h);
+    (notif::local::unread(), quiet::on()).hash(&mut h);
     BTNS.with_borrow(|buttons| {
         for b in buttons {
             (b.pin, b.icon as usize, &b.title).hash(&mut h);

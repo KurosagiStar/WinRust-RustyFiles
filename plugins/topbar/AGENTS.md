@@ -12,6 +12,9 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `app_icon.rs` | The app-icon size rule, kept free of Windows calls so it can be tested on any host. |
 | `appmenu/` | the right click menu of a button and moving the bar between monitors. |
 | `apps/` | programs, shortcuts, package ids and their icons. |
+| `notif/` | what the bar has seen (`seen.rs`); its own screenshots, the unread count and app icons (`local.rs`). |
+| `status/bell.rs` | the bell beside the clock. |
+| `fly/notes.rs` | the notifications grouped by app over the calendar: layout, hits, scrolling. |
 | `power/extra.rs` | the optional buttons beside Start: Show desktop, clipboard history, Windows Settings. |
 | `settings/rows_lead.rs` | the settings rows of the optional buttons beside Start. |
 | `bar_click.rs` | primary bar click dispatch. |

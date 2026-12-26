@@ -23,6 +23,10 @@ unsafe fn shoot(to: &std::path::Path, k: Kind) {
                 Kind::Wifi => paint_wifi(dc, k, w, txt, small, glyph, title, semi, gs),
                 Kind::Bt => paint_bt(dc, k, w, txt, small, glyph, title, semi, gs),
                 Kind::Sound => paint_sound(dc, k, w, parts::Fonts { txt, small, glyph, title, semi, gs }),
+                Kind::Cal => {
+                    paint_cal(dc, w, txt, small, glyph, title, semi, gs, small);
+                    paint_notes(dc, w, &parts::Fonts { txt, small, glyph, title, semi, gs });
+                }
                 _ => paint_quick(dc, k, [small, glyph, semi, gs]),
             }
             winrust_common::dwrite::flush_text_frame();
@@ -91,7 +95,7 @@ fn panel_picture() {
             BAT.set(if laptop { (81, false) } else { (-1, true) });
             BT_DEVS.set(vec![BtDev { id: "1".into(), name: "WH-1000XM5".into(), mac: String::new(), connected: true }]);
             shoot(&dir.join(format!("quick-{name}.bmp")), Kind::Quick);
-            if name == "dark" || name == "light" { pages(&dir, name); }
+            if name == "dark" || name == "light" { pages(&dir, name); calendar(&dir, name); }
         }
     }
 }
@@ -103,4 +107,30 @@ fn contrast_is_the_one_of_wcag() {
     // Windows' bright blue: white is not readable on it as it is, a little deeper it is
     let blue = rgb(10, 132, 255);
     assert!(contrast(blue, white) < 4.5 && contrast(mix(blue, 0, 0.2), white) >= 4.5);
+}
+
+/// The calendar's panel, with invented notifications: open, one app unfolded and read, folded, empty.
+unsafe fn calendar(dir: &std::path::Path, name: &str) {
+    use crate::notif::{LIST, Note};
+    let shot = |page: &str| {
+        refresh_calendar();
+        unsafe { shoot(&dir.join(format!("{page}-{name}.bmp")), Kind::Cal) }
+    };
+    let now = crate::notif::local::now();
+    let note = |id: u32, app: &str, title: &str, body: &str, ago: i64| Note { id, app: app.into(), title: title.into(), body: body.into(), text: format!("{title} {body}"), at: now - ago, ..Default::default() };
+    let long = "Hemos cambiado la reunión del lunes a las 11:00 porque la sala grande está ocupada toda la mañana. Trae los números del trimestre y el borrador de la propuesta, por favor.";
+    let t = display_now();
+    CAL.set((t.wYear as i32, t.wMonth as i32));
+    crate::hist::pretend_picture();
+    let shot_note = Note { id: 0xF000_0000, ..note(0, "Capturas de pantalla", "Captura realizada", "Captura 2026-12-26 101500.png", 0) };
+    *LIST.lock().unwrap() = Some(vec![shot_note, note(9, "Correo", "Marta Ruiz", long, 600), note(8, "Correo", "Banco", "Tu extracto está listo", 4000), note(7, "Discord", "#general", "¿Jugamos hoy?", 90_000), note(6, "Correo", "Tienda", "Tu pedido ha salido", 200_000)]);
+    notes::reset();
+    shot("cal");
+    notes::act(Act::NoteMore(9));
+    READING.set(Some(9));
+    crate::opt_vals()[crate::Opt::CalFolded as usize].store(1, Relaxed);
+    shot("calopen");
+    crate::opt_vals()[crate::Opt::CalFolded as usize].store(0, Relaxed);
+    *LIST.lock().unwrap() = Some(vec![]);
+    shot("calempty");
 }

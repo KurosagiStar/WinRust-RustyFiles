@@ -42,16 +42,6 @@ pub(super) fn weekday_initials() -> [&'static str; 7] {
     ]
 }
 
-/// Drawing and hit testing share the same rows. Expand into the existing notification area.
-pub(super) fn note_cards(list: &[crate::notif::Note], w: i32) -> impl Iterator<Item = (&crate::notif::Note, RECT, RECT)> {
-    let reading = READING.get().filter(|id| list.iter().any(|n| n.id == *id));
-    list.iter().filter(move |n| reading.is_none_or(|id| id == n.id))
-        .take(crate::notif::ROWS).enumerate().map(move |(i, n)| {
-            let top = NOTE_Y + 40 + 56 * i as i32;
-            let bottom = if reading.is_some() { NOTE_Y + NOTES_H - 10 } else { top + 50 };
-            (n, r(14, top, w - 14, bottom), r(w - 48, top + 8, w - 20, top + 36))
-        })
-}
 /// Monday-first column of the 1st, and the days in month `m` of year `y`.
 pub(super) fn cal_grid(y: i32, m: i32) -> (i32, i32) {
     let t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
@@ -124,14 +114,14 @@ pub(super) fn day_heading(picked: (i32, i32, i32), day: Option<&crate::days::Day
 }
 
 /// The input pill, its Add button, and the delete button of reminder row `i`.
-pub(super) fn rem_input(w: i32) -> RECT { r(16, CAL_H + 38, w - 108, CAL_H + 68) }
+pub(super) fn rem_input(w: i32) -> RECT { r(16, rem_y() + 38, w - 130, rem_y() + 68) }
 
-pub(super) fn rem_add(w: i32) -> RECT { r(w - 66, CAL_H + 38, w - 16, CAL_H + 68) }
+pub(super) fn rem_add(w: i32) -> RECT { r(w - 90, rem_y() + 38, w - 16, rem_y() + 68) }
 
-pub(super) fn rem_del(w: i32, i: i32) -> RECT { r(w - 44, CAL_H + 74 + 30 * i, w - 18, CAL_H + 100 + 30 * i) }
+pub(super) fn rem_del(w: i32, i: i32) -> RECT { r(w - 44, rem_y() + 74 + 30 * i, w - 18, rem_y() + 100 + 30 * i) }
 
 /// The repeat button at the right of the title: its glyph alone, or how the reminder being typed repeats.
-pub(super) fn rem_every(w: i32) -> RECT { r(if every_label(REM_EVERY.get()).is_empty() { w - 44 } else { w - 122 }, CAL_H + 6, w - 16, CAL_H + 34) }
+pub(super) fn rem_every(w: i32) -> RECT { r(if every_label(REM_EVERY.get()).is_empty() { w - 44 } else { w - 122 }, rem_y() + 6, w - 16, rem_y() + 34) }
 
 pub(super) fn every_label(e: crate::rem::Every) -> &'static str {
     use crate::rem::Every;
@@ -202,59 +192,41 @@ pub(super) struct CalendarPage {
     pub(super) days: Vec<crate::days::Day>, // the shown month's marked days (topbar-days.txt)
     pub(super) picked_day: Option<crate::days::Day>,
     pub(super) reminders: (Vec<crate::rem::Rem>, usize, usize), // `rem_rows::in_view`
-    pub(super) notes: Option<Vec<crate::notif::Note>>,
-    pub(super) first: usize,
-    pub(super) total: usize,
-    reading: Option<u32>,
+    pub(super) notes: Option<Rc<Vec<notes::Row>>>,
+    pub(super) list_h: i32, // of the notifications in view
+    pub(super) at: i32, // how far they are scrolled
+    pub(super) folded: bool,
+    pub(super) rem_rows: i32, // room for the fullest day of the month, so that picking a day moves nothing
 }
 
 thread_local! {
-    static PAGE: RefCell<std::rc::Rc<CalendarPage>> = RefCell::default();
+    static PAGE: RefCell<Rc<CalendarPage>> = RefCell::default();
     static HITS: RefCell<Vec<(RECT, Act)>> = const { RefCell::new(Vec::new()) };
-    static FIRST: Cell<usize> = const { Cell::new(0) };
-    static WHEEL: Cell<(i32, i32)> = const { Cell::new((0, 0)) }; // (cards detent acc, open body px rem)
 }
 
-pub(super) fn calendar_page() -> std::rc::Rc<CalendarPage> {
-    PAGE.with_borrow(std::rc::Rc::clone)
+pub(super) fn calendar_page() -> Rc<CalendarPage> {
+    PAGE.with_borrow(Rc::clone)
 }
 
 pub(super) fn reset_notes() {
-    FIRST.set(0);
-    WHEEL.set((0, 0));
-    READING.set(None);
+    notes::reset();
     rem_rows::reset();
 }
 
-pub(super) fn reset_note_scroll() { NOTE_SCROLL.set(0); WHEEL.set((WHEEL.get().0, 0)); }
+/// Where the parts of the panel start, from its top: the notifications, the month, the reminders. The month alone has only itself.
+pub(super) fn month_y() -> i32 { if CAL_MINI.get() { 0 } else { notes::HEAD + calendar_page().list_h + 8 } }
+pub(super) fn rem_y() -> i32 { month_y() + if CAL_MINI.get() { CAL_H } else { notes::month_h() } }
+fn rem_h(rows: i32) -> i32 { 80 + 30 * rows }
+pub(super) fn cal_h() -> i32 { rem_y() + rem_h(calendar_page().rem_rows) }
 
-fn note_start(first: usize, total: usize, steps: i32) -> usize {
-    first.saturating_add_signed(steps as isize).min(total.saturating_sub(crate::notif::ROWS))
-}
+/// The buttons at the right of the month's title, from the left: before, after, fold. Folded, only the last one.
+pub(super) fn month_button(i: i32) -> RECT { r(CAL_PW - 120 + 36 * i, month_y() + 9, CAL_PW - 88 + 36 * i, month_y() + 41) }
 
-/// The wheel message has screen coordinates. Only the reminders and the card viewport consume it.
+/// The wheel message has screen coordinates. Only the reminders and the notifications take it.
 pub(super) unsafe fn wheel_notes(hw: HWND, mut pt: POINT, delta: i16) {
-    if rem_rows::wheel(hw, pt, delta) || CAL_MINI.get() || ScreenToClient(hw, &mut pt) == 0 || pt.x < 0 || pt.x >= sc(CAL_W)
-        || pt.y < sc(NOTE_Y + 40) || pt.y >= sc(NOTE_Y + NOTES_H - 8) {
-        return;
+    if !rem_rows::wheel(hw, pt, delta) && !CAL_MINI.get() && ScreenToClient(hw, &mut pt) != 0 {
+        notes::wheel(hw, pt, delta);
     }
-    let (mut acc, mut rem) = WHEEL.get();
-    if READING.get().is_some() {
-        let px = wheel_scroll_px(&mut rem, delta, sc(36));
-        WHEEL.set((acc, rem));
-        if px == 0 { return; }
-        NOTE_SCROLL.set(NOTE_SCROLL.get().saturating_sub(px).max(0));
-    } else {
-        let steps = wheel_detents(&mut acc, delta);
-        WHEEL.set((acc, rem));
-        let page = calendar_page();
-        let first = note_start(page.first, page.total, -steps);
-        if first == page.first { return; }
-        FIRST.set(first);
-        refresh_calendar();
-        hover_calendar(hw);
-    }
-    InvalidateRect(hw, null(), 0);
 }
 
 pub(super) fn refresh_calendar() -> bool {
@@ -262,32 +234,27 @@ pub(super) fn refresh_calendar() -> bool {
     let picked = pick_day();
     let month = CAL.get();
     let mini = CAL_MINI.get();
-    // Copy only the cards in view. An incoming notification must not evict the open body.
-    let mut total = 0;
-    let mut first = 0;
+    let marks = crate::rem::marked_days(month);
+    let most = (1..=31).filter(|d| marks & (1 << d) != 0).map(|d| (month.0, month.1, d)).chain([picked]).map(|d| crate::rem::on_day(d).len()).max();
+    let rem_rows = most.unwrap_or(0).min(REM_ROWS) as i32;
     let notes = if mini { None } else {
-        crate::notif::LIST.lock().unwrap().as_ref().map(|list| {
-            total = list.len();
-            first = note_start(FIRST.get(), total, 0);
-            FIRST.set(first);
-            if let Some(open) = list.iter().find(|n| Some(n.id) == READING.get()) {
-                return vec![open.clone()];
-            }
-            READING.set(None);
-            list.iter().skip(first).take(crate::notif::ROWS).cloned().collect()
-        })
+        crate::notif::local::looked();
+        crate::notif::LIST.lock().unwrap().as_ref().map(|list| notes::rows(list))
     };
+    let shown = notes.as_ref().map(|n| n.as_slice()).unwrap_or_default();
+    let list_h = notes::list_h(shown, 8 + notes::month_h() + rem_h(rem_rows));
+    let at = notes::scroll(shown, list_h);
     let next = CalendarPage {
         month, today: (n.0, n.1, n.2), picked, mini, scale: sc(96),
         every: REM_EVERY.get(),
-        marks: crate::rem::marked_days(month),
+        marks,
         days: crate::days::of_month(month),
         picked_day: crate::days::on(picked),
         reminders: if mini { Default::default() } else { rem_rows::in_view(picked) },
-        notes, first, total, reading: READING.get(),
+        notes, list_h, at, rem_rows, folded: notes::folded(),
     };
     if *calendar_page() == next { return false; }
-    PAGE.set(std::rc::Rc::new(next));
+    PAGE.set(Rc::new(next));
     HITS.set(rects(Kind::Cal));
     true
 }
@@ -301,6 +268,7 @@ pub(super) fn calendar_hit(x: i32, y: i32) -> Option<(RECT, Act)> {
 }
 
 pub(super) unsafe fn hover_calendar(hw: HWND) {
+    resize_state_panel(hw, Kind::Cal); // what came or went may have changed the height
     let mut pt = POINT::default();
     if GetCursorPos(&mut pt) != 0 && ScreenToClient(hw, &mut pt) != 0 {
         let item = calendar_hit(pt.x, pt.y).map(|hit| hit.1);
@@ -312,7 +280,7 @@ pub(super) unsafe fn hover_calendar(hw: HWND) {
 
 #[cfg(test)]
 mod scroll_tests {
-    use super::{day_heading, note_start};
+    use super::day_heading;
 
     #[test]
     fn heading_names_only_a_day_from_the_file() {
@@ -323,15 +291,5 @@ mod scroll_tests {
         assert_eq!(day_heading(day.date, Some(&day)), "1 Октябрь 2026 · Выходной");
         day.off = false;
         assert_eq!(day_heading(day.date, Some(&day)), "1 Октябрь 2026 · Рабочий день");
-    }
-
-    #[test]
-    fn notification_page_stays_full_and_reclamps_after_dismissals() {
-        let rows = crate::notif::ROWS;
-        assert_eq!(note_start(0, rows + 3, 1), 1);
-        assert_eq!(note_start(1, rows + 3, 8), 3);
-        assert_eq!(note_start(3, rows + 1, 0), 1);
-        assert_eq!(note_start(1, rows, -3), 0);
-        assert_eq!(note_start(1, 0, 0), 0);
     }
 }

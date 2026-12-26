@@ -206,6 +206,8 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     if l.clock.1 > l.clock.0 {
         let cb = cell(l.clock.0, l.clock.1 - l.clock.0);
         glow(dc, CLOCK, hot == CLOCK || fly::is_open(fly::Kind::Cal) && !fly::month_only(), cb, pal().bg, pal().hover, sc(8));
+        let (cb, bell) = crate::status::bell::split(cb);
+        crate::status::bell::paint(dc, bell, f_glyph, f_small);
         let (tm, dt) = clock_texts();
         SelectObject(dc, f_bold);
         text(dc, &tm, RECT { left: cb.left, top: cb.top, right: cb.right, bottom: if dt.is_empty() { cb.bottom } else { mid + sc(1) } }, pal().text, DT_CENTER);

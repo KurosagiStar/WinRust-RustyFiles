@@ -50,14 +50,21 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
             v
         }
         Kind::Cal => {
-            let mut v = vec![(rm(CAL_W - 84, 10, CAL_W - 52, 42), Act::CalPrev), (rm(CAL_W - 48, 10, CAL_W - 16, 42), Act::CalNext), (rm(16, 10, CAL_W - 100, 42), Act::CalToday)];
+            let mini = CAL_MINI.get();
+            let mut v = if !mini { vec![] } else { vec![(rm(CAL_W - 84, 10, CAL_W - 52, 42), Act::CalPrev), (rm(CAL_W - 48, 10, CAL_W - 16, 42), Act::CalNext), (rm(16, 10, CAL_W - 100, 42), Act::CalToday)] };
+            let folded = !mini && notes::folded();
+            if !mini {
+                v.push((r(16, month_y() + 9, w - if folded { 52 } else { 124 }, month_y() + 41), Act::CalToday));
+                if !folded { v.extend([(month_button(0), Act::CalPrev), (month_button(1), Act::CalNext)]); }
+                v.push((month_button(2), Act::CalFold));
+            }
             let (y, m) = CAL.get();
             let (first, dim) = cal_grid(y, m);
-            v.extend((1..=dim).map(|d| {
+            v.extend((1..=dim).filter(|_| !folded).map(|d| {
                 let (col, row) = ((first + d - 1) % 7, (first + d - 1) / 7);
                 (rm(18 + 42 * col, 84 + 40 * row, 60 + 42 * col, 120 + 40 * row), Act::CalDay(d))
             }));
-            if CAL_MINI.get() {
+            if mini {
                 return v; // the month alone: no reminders, no notifications under it
             }
             if !REM_PAST.get() { // the warning has the whole line
@@ -66,12 +73,7 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
             v.push((rem_add(w), Act::RemAdd));
             let page = calendar_page();
             v.extend((0..page.reminders.0.len()).map(|i| (rem_del(w, i as i32), Act::RemDel(i))));
-            if let Some(list) = page.notes.as_ref().filter(|l| !l.is_empty()) {
-                v.push((r(w - 110, NOTE_Y + 6, w - 16, NOTE_Y + 34), Act::NoteClear));
-                v.extend(note_cards(list, w).flat_map(|(n, rect, x)| {
-                    [(rect, Act::NoteOpen(n.id)), (x, Act::Note(n.id))]
-                }));
-            }
+            v.extend(notes::hits(w));
             v
         }
         Kind::Wifi => {

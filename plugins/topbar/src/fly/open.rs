@@ -90,6 +90,7 @@ fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: b
                 reset_notes();
                 crate::notif::opened();
                 crate::days::refresh();
+                refresh_calendar(); // the height comes from what is in it
             }
             Kind::Start => {
                 pinned_load(); // the search card (rs-launcher) can add to this list from another process
