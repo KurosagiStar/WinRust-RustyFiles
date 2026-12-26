@@ -195,7 +195,7 @@ pub(super) fn build_buttons(wins: Vec<HWND>) -> Vec<Btn> {
             m if m == main || second::has_bar(m) => m,
             _ => main,
         };
-        (btns, primary) = by_monitor(btns, main, of);
+        (btns, primary) = by_monitor(btns, main, opt(Opt::OwnMonitor) == 2, of);
     }
     PRIMARY_N.set(primary);
     btns
@@ -224,7 +224,8 @@ pub(crate) unsafe fn mon_id(mon: HMONITOR) -> isize {
 
 /// One entry per button and monitor, so every index-based click, menu and preview sees only that bar's windows (#350).
 /// The primary bar's entries come first (their number is returned); Start and pins stay on it even without windows.
-pub(crate) fn by_monitor(btns: Vec<Btn>, main: isize, of: impl Fn(HWND) -> isize) -> (Vec<Btn>, usize) {
+/// `all`: the primary bar keeps the other monitors' windows too.
+pub(crate) fn by_monitor(btns: Vec<Btn>, main: isize, all: bool, of: impl Fn(HWND) -> isize) -> (Vec<Btn>, usize) {
     // Resolve each window once. Sorting secondary entries by monitor, then source button,
     // preserves bar order even when a group's windows alternate between displays.
     let mut secondary = std::collections::BTreeMap::new();
@@ -232,14 +233,12 @@ pub(crate) fn by_monitor(btns: Vec<Btn>, main: isize, of: impl Fn(HWND) -> isize
     for (i, mut b) in btns.into_iter().enumerate() {
         b.wins.retain(|&w| {
             let mon = of(w);
-            if mon == main {
-                return true;
-            }
+            if mon == main { return true; }
             let entry = secondary.entry((mon, i)).or_insert_with(|| Btn {
                 pin: b.pin, wins: Vec::new(), icon: b.icon, mon, title: b.title.clone(),
             });
             entry.wins.push(w);
-            false
+            all
         });
         // Secondary bars draw Start and idle pins from the primary entries.
         if i == 0 || b.pin.is_some() || !b.wins.is_empty() {
@@ -264,7 +263,7 @@ fn monitor_split_resolves_each_window_once_and_preserves_groups() {
     let button = |wins| Btn { pin: None, wins, icon: null_mut(), mon: 0, title: String::new() };
     let calls = Cell::new(0);
     let buttons = vec![button(vec![]), button(vec![h(3), h(2), h(1), h(4)]), button(vec![h(5)])];
-    let (out, primary) = by_monitor(buttons, 1, |w| {
+    let (out, primary) = by_monitor(buttons, 1, false, |w| {
         calls.set(calls.get() + 1);
         match w as usize { 1 => 1, 2 | 5 => -2, _ => 3 }
     });
@@ -272,6 +271,10 @@ fn monitor_split_resolves_each_window_once_and_preserves_groups() {
     assert_eq!(primary, 2);
     let groups: Vec<_> = out.into_iter().map(|b| (b.mon, b.wins)).collect();
     assert_eq!(groups, [(0, vec![]), (0, vec![h(1)]), (-2, vec![h(2)]), (-2, vec![h(5)]), (3, vec![h(3), h(4)])]);
+
+    let (out, primary) = by_monitor(vec![button(vec![]), button(vec![h(1), h(2)])], 1, true, |w| w as isize);
+    let groups: Vec<_> = out.into_iter().map(|b| (b.mon, b.wins)).collect();
+    assert_eq!((primary, groups), (2, vec![(0, vec![]), (0, vec![h(1), h(2)]), (2, vec![h(2)])]));
 }
 
 #[cfg(test)]

@@ -332,22 +332,15 @@ mod bar_tests {
     }
 
     #[test]
-    fn flyout_width_follows_the_grid_and_wraps_its_hint() {
+    fn flyout_is_its_grid_and_only_an_empty_one_has_text() {
         // 0 icons: no blank 38 px icon row above "No more icons"; the minimum three cells (3 * 38 + 16) set the width
         let (cols, w, h) = super::fly_dimensions(0, 20, 38, 8);
         assert_eq!((cols, w, h), (1, 130, 28));
 
-        // 1 icon: still three cells wide, not the hint's old single-line width; the hint band is the wrapped height, so the panel grows downward instead (#677)
-        let (cols, w, h) = super::fly_dimensions(1, 36, 38, 8);
-        assert_eq!((cols, w, h), (1, 130, 90));
-
-        // 2 icons: same width as one (the three-cell minimum), the height follows the single row
-        let (cols, w, h) = super::fly_dimensions(2, 20, 38, 8);
-        assert_eq!((cols, w, h), (2, 130, 74));
-
-        // 7 icons: 6 columns x 2 rows; the grid width (6 * 38 + 16 = 244) is the width now
-        let (cols, w, h) = super::fly_dimensions(7, 20, 38, 8);
-        assert_eq!((cols, w, h), (6, 244, 112));
+        // with icons there is no text: the grid and its margins, nothing else
+        for (n, size) in [(1, (1, 54, 54)), (2, (2, 92, 54)), (7, (6, 244, 92))] {
+            assert_eq!(super::fly_dimensions(n, 20, 38, 8), size);
+        }
     }
 
     #[test]
@@ -706,7 +699,7 @@ mod monitor_tests {
         let h = |n: usize| n as HWND;
         let b = |pin, wins: Vec<HWND>| Btn { pin, wins, icon: null_mut(), mon: 0, title: "win".into() };
         // window numbers double as their monitor: 1 = primary, 2 = the other one
-        let (out, primary) = by_monitor(vec![b(None, vec![]), b(Some(0), vec![h(2)]), b(None, vec![h(1), h(2)])], 1, |w| w as isize);
+        let (out, primary) = by_monitor(vec![b(None, vec![]), b(Some(0), vec![h(2)]), b(None, vec![h(1), h(2)])], 1, false, |w| w as isize);
         let got: Vec<(isize, usize, &str)> = out.iter().map(|b| (b.mon, b.wins.len(), b.title.as_str())).collect();
         assert_eq!(primary, 3); // Start, the idle pin, the loose app
         assert_eq!(got, [(0, 0, "win"), (0, 0, "win"), (0, 1, "win"), (2, 1, "win"), (2, 1, "win")]);

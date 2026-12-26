@@ -9,8 +9,8 @@ thread_local! {
     static HELD: RefCell<Option<(isize, String)>> = const { RefCell::new(None) }; // the tray icon pressed, and on which dock
 }
 
-/// The panel, menu or tray flyout a click here opened comes to this dock: the main dock's code opens it at the main one.
-unsafe fn bring_here(hwnd: HWND, h: i32, cx: i32) {
+/// The panel, menu or tray flyout a click here opened comes to this dock or bar: the main one's code opens it there.
+pub(super) unsafe fn bring_here(hwnd: HWND, h: i32, cx: i32) {
     match fly::open_kind() {
         Some(fly::Kind::Menu) => fly::move_menu(cx, hwnd, at_top()),
         Some(k) => fly::move_to_bar(k, hwnd, at_top()),

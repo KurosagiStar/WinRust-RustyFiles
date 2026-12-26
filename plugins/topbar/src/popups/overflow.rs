@@ -18,35 +18,30 @@ pub(super) unsafe fn cancel_fly_press(hwnd: HWND) {
     if FLY_PRESS.take().is_some() && GetCapture() == hwnd { ReleaseCapture(); }
 }
 
-pub(super) fn fly_hint(empty: bool) -> &'static str {
-    if empty {
-        t!("Больше значков нет", "No more icons", ar: "لا توجد أيقونات أخرى", ja: "これ以上アイコンはありません", pt: "Não há mais ícones", zh: "没有更多图标", es: "No hay más iconos", de: "Keine weiteren Symbole", fr: "Plus d’icônes", tr: "Başka simge yok", tw: "沒有更多圖示", uk: "Більше значків немає")
-    } else {
-        t!("Средняя кнопка или Ctrl+клик: на панель", "Middle click or Ctrl+click: move to the bar", ar: "النقر الأوسط أو Ctrl+النقر: نقل إلى الشريط", ja: "中クリックまたは Ctrl+クリック: バーに移動", pt: "Clique do meio ou Ctrl+clique: mover para a barra", zh: "中键或 Ctrl+单击：移到任务栏", es: "Clic central o Ctrl+clic: mover a la barra", fr: "Clic du milieu ou Ctrl+clic\u{00A0}: déplacer vers la barre", tw: "按中鍵或 Ctrl+按一下：移至工作列", uk: "Середня кнопка або Ctrl+клік: на панель")
-    }
+/// What an empty flyout says; with icons it is only the icons.
+pub(super) fn fly_hint() -> &'static str {
+    t!("Больше значков нет", "No more icons", ar: "لا توجد أيقونات أخرى", ja: "これ以上アイコンはありません", pt: "Não há mais ícones", zh: "没有更多图标", es: "No hay más iconos", de: "Keine weiteren Symbole", fr: "Plus d’icônes", tr: "Başka simge yok", tw: "沒有更多圖示", uk: "Більше значків немає")
 }
 
 pub(super) fn fly_cols(count: usize) -> usize {
     count.clamp(1, 6)
 }
 
-/// The flyout width for `cols` icon columns: the grid's own width, but at least three cells so a one-icon flyout is
-/// not a sliver (#677). The footer hint wraps inside whatever width this gives instead of dictating it.
-fn fly_width(cols: usize, cell: i32, pad: i32) -> i32 {
-    cell * cols.max(3) as i32 + 2 * pad
+/// The flyout width for `count` icons: the grid's own; an empty one has three cells for its line of text to wrap in (#677).
+fn fly_width(count: usize, cell: i32, pad: i32) -> i32 {
+    cell * if count == 0 { 3 } else { fly_cols(count) as i32 } + 2 * pad
 }
 
-/// (columns, window width, window height) for `count` hidden icons and a footer hint band `hint_h` tall (already
-/// measured wrapped at the width `fly_width` gives, so the hint stays fully readable on more lines (#677)).
-/// Omits the empty icon row when no icons are hidden (#615).
+/// (columns, window width, window height) for `count` hidden icons; without any, for the line of text, `hint_h` tall wrapped
+/// at the width `fly_width` gives (#677), and no icon row (#615).
 pub(crate) fn fly_dimensions(count: usize, hint_h: i32, cell: i32, pad: i32) -> (usize, i32, i32) {
     let cols = fly_cols(count);
-    let w = fly_width(cols, cell, pad);
+    let w = fly_width(count, cell, pad);
     if count == 0 {
         return (cols, w, hint_h + pad);
     }
     let rows = count.div_ceil(cols) as i32;
-    (cols, w, cell * rows + 2 * pad + hint_h)
+    (cols, w, cell * rows + 2 * pad)
 }
 
 /// Only the overflow scales down when the grid plus its wrapped hint would leave the screen.
@@ -66,7 +61,7 @@ fn fit_fly(count: usize, width: i32, height: i32, mut scale: f32) -> (usize, i32
         if (w <= width && h <= height) || scale <= 1.0 / FCELL as f32 {
             return (cols, w, h);
         }
-        // Re-measure after rounding: the hint can wrap to a different number of lines.
+        // Re-measure after rounding: the text can wrap to a different number of lines.
         scale *= (width as f32 / w as f32).min(height as f32 / h as f32).clamp(0.0, 0.98);
     }
 }
@@ -84,17 +79,17 @@ fn overflow_fits_both_axes_and_recovers_its_scale() {
 
 fn measure_fly(count: usize) -> (usize, i32, i32) {
     let (cell, pad) = (fly_px(FCELL), fly_px(8));
-    let w = fly_width(fly_cols(count), cell, pad);
-    let hint_h = unsafe {
+    let w = fly_width(count, cell, pad);
+    let hint_h = if count > 0 { 0 } else { unsafe {
         let dc = CreateCompatibleDC(null_mut());
         let f = hint_font(fly_px(12));
         let of = SelectObject(dc, f);
-        let (_, bh) = winrust_common::dwrite::measure_text(dc, fly_hint(count == 0), w - 2 * fly_px(10), DT_LEFT | DT_NOPREFIX | DT_WORDBREAK);
+        let (_, bh) = winrust_common::dwrite::measure_text(dc, fly_hint(), w - 2 * fly_px(10), DT_LEFT | DT_NOPREFIX | DT_WORDBREAK);
         SelectObject(dc, of);
         DeleteObject(f);
         DeleteDC(dc);
-        bh + fly_px(4) // the wrapped hint plus the gap under the icon grid the painter leaves
-    };
+        bh + fly_px(4)
+    } };
     fly_dimensions(count, hint_h, cell, pad)
 }
 

@@ -6,7 +6,7 @@ use super::layout::*;
 
 /// Vertical space reserved at the bottom of a Left/Right secondary bar for the stacked clock (including 6 px bottom inset).
 pub(super) fn clock_h() -> i32 {
-    crate::paint::vert_clock_h() + sc(6)
+    crate::paint::vert_clock_h() + crate::status::bell::slot() + sc(6)
 }
 
 /// Tray icon `slot` of `side`, `size` px square, on a vertical bar whose client area is `client`.
@@ -144,7 +144,7 @@ pub(crate) fn preview_pos(
 
 /// Paints a Left/Right secondary bar: stacked buttons, tray chevron/icons, and 2-line (or 3-line with week) clock.
 pub(super) unsafe fn paint_vert(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
-    let [f_txt, f_small, _, f_bold] = fonts;
+    let [f_txt, f_small, f_glyph, f_bold] = fonts;
     let (lft, rgt) = (sc(6), cr.right - sc(6));
     let cx = (lft + rgt) / 2;
     let left = i18n::style::side() == i18n::style::Side::Left;
@@ -168,7 +168,7 @@ pub(super) unsafe fn paint_vert(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]
             if att {
                 fill(dc, r, mix(pal().bg, pal().accent, 0.4), rad);
             } else if act {
-                fill(dc, r, mix(pal().active, pal().accent, 0.12), rad);
+                fill(dc, r, pal().active, rad);
             } else if hot == i as i32 {
                 fill(dc, r, pal().hover, rad);
             } else if titles && !away && !b.wins.is_empty() {
@@ -222,7 +222,7 @@ pub(super) unsafe fn paint_vert(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]
         if hot == CHEV {
             fill(dc, c0, tray::hover::color(), sc(8));
         }
-        chevron(dc, cx, (c0.top + c0.bottom) / 2, icon_sc(5), if left { 90.0 } else { 270.0 }, pal().dim);
+        chevron(dc, cx, (c0.top + c0.bottom) / 2, icon_sc(5), if left { 90.0 } else { 270.0 } + if crate::popups::tray_flyout_on_bar(hwnd) { 180.0 } else { 0.0 }, pal().text);
         let size = sc(crate::tray::tray_px());
         TAPPS.with_borrow(|t| {
             for (k, &i) in kept.iter().enumerate() {
@@ -237,11 +237,15 @@ pub(super) unsafe fn paint_vert(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]
         });
     }
 
+    system::paint(dc, &side, cr.bottom, hot, fonts, |s, len| RECT { left: lft, top: s, right: rgt, bottom: s + len });
+
     if side.clock {
         let cb = crate::paint::side_clock_rect(cr.right, cr.bottom - side.clock_w, cr.bottom - sc(6), titles, sc(crate::paint::NARROW_PAD_X), sc(6));
         if hot == CLOCK {
             fill(dc, cb, tray::hover::color(), sc(8));
         }
+        let (cb, bell) = crate::status::bell::split(cb);
+        crate::status::bell::paint(dc, bell, f_glyph, f_small);
         crate::paint::paint_vert_clock(dc, cb, f_bold, f_small);
     }
 }

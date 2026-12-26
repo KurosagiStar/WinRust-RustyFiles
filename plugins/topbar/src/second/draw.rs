@@ -66,7 +66,7 @@ pub(super) unsafe fn paint(hwnd: HWND) {
 }
 
 unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
-    let [_, f_small, _, f_bold] = fonts;
+    let [_, f_small, f_glyph, f_bold] = fonts;
 
     let (top, bot) = (bar_btn_inset(), cr.bottom - bar_btn_inset());
     let mid = (top + bot) / 2;
@@ -134,7 +134,9 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
         if hot == CHEV {
             fill(dc, cell(0), tray::hover::color(), sc(8));
         }
-        text(dc, if at_top() { "⌄" } else { "⌃" }, cell(0), pal().dim, DT_CENTER);
+        let turn = if crate::popups::tray_flyout_on_bar(hwnd) != at_top() { 180.0 } else { 0.0 };
+        let c = cell(0);
+        chevron(dc, (c.left + c.right) / 2, mid, icon_sc(5), turn, pal().text);
         let size = sc(crate::tray::tray_px());
         TAPPS.with_borrow(|t| {
             for (k, &i) in kept.iter().enumerate() {
@@ -149,11 +151,15 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
         });
     }
 
+    system::paint(dc, &side, cr.right, hot, fonts, |s, len| RECT { left: s, top, right: s + len, bottom: bot });
+
     if side.clock {
         let cb = RECT { left: cr.right - side.clock_w, top, right: cr.right - sc(6), bottom: bot };
         if hot == CLOCK {
             fill(dc, cb, tray::hover::color(), sc(8));
         }
+        let (cb, bell) = crate::status::bell::split(cb);
+        crate::status::bell::paint(dc, bell, f_glyph, f_small);
         crate::paint::paint_clock(dc, cb, f_bold, f_small);
     }
 

@@ -157,15 +157,21 @@ pub(crate) unsafe fn give_back() {
     }
 }
 
+/// What a WM_SETTINGCHANGE says changed ("" = nothing named).
+pub(crate) unsafe fn changed_name(lp: LPARAM) -> String {
+    if lp == 0 { return String::new(); }
+    let s = lp as *const u16;
+    let n = (0..64).take_while(|&i| *s.add(i) != 0).count();
+    String::from_utf16_lossy(std::slice::from_raw_parts(s, n))
+}
+
 /// WM_SETTINGCHANGE on the bar: after Explorer's cache re-read a value, a swipe value other than the bar's own is the user's new
 /// choice in Settings, and the bar takes its part of that one. The values it did not change are the backup's (swipes::recover).
 pub(crate) unsafe fn setting_changed(bar: HWND, lp: LPARAM) {
     if lp == 0 || STOPPED.get() || BAR.load(Relaxed) != bar as isize {
         return;
     }
-    let s = lp as *const u16;
-    let n = (0..64).take_while(|&i| *s.add(i) != 0).count();
-    if String::from_utf16_lossy(std::slice::from_raw_parts(s, n)) != CACHE_CHANGED {
+    if changed_name(lp) != CACHE_CHANGED {
         return;
     }
     let now = read_windows();

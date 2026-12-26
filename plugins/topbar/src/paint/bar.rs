@@ -198,7 +198,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         glow(dc, LANG, hot == LANG, cell(tb.left, sc(lang_slot())), pal().bg, pal().hover, sc(8));
     }
     let grp = RECT { left: tb.left + sc(lang_slot() + 2), top, right: tb.right, bottom: bot };
-    crate::status::group::paint(dc, hot, f_glyph, grp, &crate::devbat::list(), |d, len| cell(tb.left + sc(lang_slot()) + d, len));
+    crate::status::group::paint(dc, crate::status::group::state(hot), f_glyph, grp, &crate::devbat::list(), |d, len| cell(tb.left + sc(lang_slot()) + d, len));
     SelectObject(dc, if win98 || win7() { f_bold } else { f_small });
     if lang_slot() > 0 { paint_language(dc, cell(tb.left, sc(lang_slot())), pal().text); }
 

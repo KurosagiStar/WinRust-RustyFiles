@@ -6,6 +6,7 @@ use super::draw::paint;
 use super::layout::*;
 use super::layout::clock_w;
 use super::layout::hit;
+use super::tray_choice::choose;
 
 const PREVIEW_TIMER: usize = 0x2550; // the pointer has rested on a button
 
@@ -36,10 +37,31 @@ pub(super) unsafe fn wins_here(hwnd: HWND, i: i32) -> Vec<HWND> {
     wins
 }
 
+fn system_key(h: i32) -> bool { h == crate::LANG || crate::status::group::has(h) }
+
+/// Screen position along the bar of the middle of the chevron or of a part of the system button.
+unsafe fn middle(hwnd: HWND, h: i32) -> Option<i32> {
+    at_monitor(hwnd, || {
+        let (mut r, mut b): (RECT, RECT) = (zeroed(), zeroed());
+        if GetClientRect(hwnd, &mut r) == 0 || GetWindowRect(hwnd, &mut b) == 0 { return None; }
+        let (len, from) = if vert() { (r.bottom, b.top) } else { (r.right, b.left) };
+        let side = right(hwnd).0;
+        let (x, w) = if h == CHEV { (side.tray_x(len, 0), side.cell) } else { system::span(&side, len, h) };
+        Some(from + x + w / 2)
+    })
+}
+
 pub(super) unsafe fn press_button(hwnd: HWND, i: i32, msg: u32, wp: WPARAM) {
     match i {
         CLOCK if msg == WM_LBUTTONDOWN => panel(hwnd, fly::Kind::Cal),
-        CHEV if msg == WM_LBUTTONDOWN => choose(hwnd),
+        CHEV if msg == WM_LBUTTONDOWN => {
+            click(TAPP, true, false);
+            if let Some(cx) = middle(hwnd, CHEV) { dock_mouse::bring_here(hwnd, TAPP, cx); }
+        }
+        h if system_key(h) => {
+            click(h, msg == WM_LBUTTONDOWN, msg == WM_MBUTTONDOWN);
+            if let Some(cx) = middle(hwnd, h) { dock_mouse::bring_here(hwnd, h, cx); }
+        }
         0 if msg == WM_LBUTTONDOWN => if !crate::start_program::open_chosen() { panel(hwnd, fly::Kind::Start) },
         1.. => {
             if msg == WM_MBUTTONDOWN && crate::opt(crate::Opt::MidNew) == 2 { return; }
@@ -110,6 +132,10 @@ unsafe fn right_click(hwnd: HWND, x: i32, y: i32) {
         NONE => fly::context_menu(cx),
         CHEV => return choose(hwnd),
         CLOCK => clock_menu(cx),
+        h if system_key(h) => {
+            click(h, false, false);
+            return dock_mouse::bring_here(hwnd, h, middle(hwnd, h).unwrap_or(cx));
+        }
         0 => start_menu(cx),
         i if i > 0 => return app_menu_on(hwnd, i, Some((cx, hwnd, top))),
         _ => return, // a tray icon: its own menu comes from the icon itself on WM_RBUTTONUP
@@ -173,7 +199,9 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             }
             let mut tme = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: hwnd, dwHoverTime: 0 };
             TrackMouseEvent(&mut tme);
-            let now = (hwnd, over());
+            // the system button is one for the hover: no new tip from icon to icon
+            let h = over();
+            let now = (hwnd, if crate::status::group::has(h) { VOL_I } else { h });
             if HOT.replace(now) != now {
                 tray::hover::leave(hwnd);
                 SetTimer(hwnd, PREVIEW_TIMER, crate::bar_input::hover_ms(crate::opt(crate::Opt::PreviewDelay), false).0, None);
@@ -183,11 +211,15 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
                     if let Some((index, cell)) = dock::tray_cell(hwnd, now.1) {
                         tray::hover::start(hwnd, index, if index.is_none() { TAPP } else { NONE }, cell);
                     }
-                } else if (TAPP..TAPP + 64).contains(&now.1) || matches!(now.1, CLOCK | CHEV) { at_monitor(hwnd, || {
+                } else if (TAPP..TAPP + 64).contains(&now.1) || matches!(now.1, CLOCK | CHEV) || system_key(now.1) { at_monitor(hwnd, || {
                     let mut cr = RECT::default();
                     GetClientRect(hwnd, &mut cr);
                     let (side, shown) = right(hwnd);
-                    if matches!(now.1, CLOCK | CHEV) {
+                    if system_key(now.1) {
+                        let (x, w) = system::span(&side, if vert() { cr.bottom } else { cr.right }, now.1);
+                        let cell = if vert() { RECT { top: x, bottom: x + w, ..cr } } else { RECT { left: x, right: x + w, ..cr } };
+                        tray::hover::start(hwnd, None, now.1, cell);
+                    } else if matches!(now.1, CLOCK | CHEV) {
                         let cell = match (now.1, vert()) {
                             (CLOCK, true) => RECT { top: cr.bottom - side.clock_w, bottom: cr.bottom - sc(6), ..cr },
                             (CLOCK, false) => RECT { left: cr.right - side.clock_w, right: cr.right - sc(6), ..cr },
@@ -220,6 +252,9 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             let h = over();
             press_button(hwnd, h, msg, wp);
             InvalidateRect(hwnd, null(), 0);
+        }
+        WM_MOUSEWHEEL if HOT.get().0 == hwnd && crate::status::group::has(HOT.get().1) => {
+            crate::status::add_volume(2 * crate::bar_input::wheel_notches(NONE, wp));
         }
         WM_MOUSEWHEEL if crate::opt(crate::Opt::WheelWindow) != 0 => {
             let h = if HOT.get().0 == hwnd { HOT.get().1 } else { NONE };

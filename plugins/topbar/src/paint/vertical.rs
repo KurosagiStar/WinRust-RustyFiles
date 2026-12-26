@@ -94,7 +94,7 @@ pub(super) unsafe fn paint_vert(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
         glow(dc, LANG, hot == LANG, cell(l.sys.0, sc(lang_slot())), pal().bg, pal().hover, sc(8));
     }
     let grp = cell(l.sys.0 + sc(lang_slot() + 2), l.sys.1 - l.sys.0 - sc(lang_slot() + 2));
-    crate::status::group::paint(dc, hot, f_glyph, grp, &crate::devbat::list(), |d, len| cell(l.sys.0 + sc(lang_slot()) + d, len));
+    crate::status::group::paint(dc, crate::status::group::state(hot), f_glyph, grp, &crate::devbat::list(), |d, len| cell(l.sys.0 + sc(lang_slot()) + d, len));
     SelectObject(dc, f_bold);
     if lang_slot() > 0 {
         paint_language(dc, cell(l.sys.0, sc(lang_slot())), pal().text);

@@ -1,4 +1,5 @@
 //! Taskbar placement, sizing, opacity, auto-hide, and Alt+Tab monitor preferences.
+use super::fresh::{fresh_icon_size, fresh_opacity};
 use super::{CachedU8, Flag, Style, bar_style, windows_looks};
 use std::io;
 
@@ -177,11 +178,6 @@ fn tiling_top_of(style: Style, side: u8) -> bool {
 
 const UNSET: u8 = u8::MAX; // nothing chosen: the style's own
 
-/// The bar's opacity in `s` until one is chosen: Windows 11's bar lets a little of the wallpaper through.
-pub fn fresh_opacity(s: Style) -> u8 {
-    if matches!(s, Style::Win11Light | Style::Win11Dark) { 85 } else { 100 }
-}
-
 static OPACITY: CachedU8 = CachedU8::new("bar-opacity.txt", UNSET);
 
 /// How opaque the topbar's background is, percent (0..=100; 0 = only the icons and texts show). Re-read once a second.
@@ -241,11 +237,6 @@ pub(super) fn valid_icon_size(v: u8) -> Option<u8> {
     (50..=100).contains(&v).then_some(v).filter(|v| v % 10 == 0)
 }
 
-/// The size of the bar's symbols until one is chosen: Windows' own 16 px; the Oxid dock is drawn for 60 %.
-pub fn fresh_icon_size() -> u8 {
-    if bar_style() == Style::Mac { 60 } else { 100 }
-}
-
 /// Icon size as a percentage of the original. Re-read once a second.
 pub fn icon_size() -> u8 {
     match ICON_SIZE.get(|s| s.and_then(|s| s.trim().parse::<u8>().ok()).and_then(valid_icon_size).unwrap_or(UNSET)) {
@@ -261,12 +252,6 @@ pub fn try_set_icon_size(v: u8) -> io::Result<()> {
 
 pub fn set_icon_size(v: u8) {
     let _ = try_set_icon_size(v);
-}
-
-/// What a small bar setting (a number in a file of its own) is while its file is missing: Start comes first, the gear and
-/// the power buttons are off (Start and the bar's menu have them); every other one starts at 0.
-pub fn fresh_option(file: &str) -> u32 {
-    matches!(file, "topbar-start-first.txt" | "topbar-no-gear.txt" | "topbar-no-power.txt") as u32
 }
 
 static ALTTAB_MON: Flag = Flag::new("alttab-monitor.txt");

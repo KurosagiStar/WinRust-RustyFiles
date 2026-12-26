@@ -79,7 +79,6 @@ pub(crate) unsafe extern "system" fn fly_proc(hwnd: HWND, msg: u32, wp: WPARAM, 
             let f = hint_font(fly_px(12));
             let of = SelectObject(dc, f);
             SetBkMode(dc, TRANSPARENT as i32);
-            let tip = fly_hint(over.is_empty());
             TAPPS.with_borrow(|t| {
                 for (n, &ix) in over.iter().enumerate() {
                     let ti = &t[ix];
@@ -96,13 +95,10 @@ pub(crate) unsafe extern "system" fn fly_proc(hwnd: HWND, msg: u32, wp: WPARAM, 
                     }
                 }
             });
-            // the same footer band fly_size measured the hint wrapped into: below the icon grid (plus its pad gap), above the bottom pad (#677)
-            let tr = if over.is_empty() {
-                RECT { left: fly_px(10), top: fly_px(4), right: r.right - fly_px(10), bottom: r.bottom - fly_px(4) }
-            } else {
-                RECT { left: fly_px(10), top: fly_px(8) + over.len().div_ceil(cols) as i32 * fly_px(FCELL) + fly_px(8), right: r.right - fly_px(10), bottom: r.bottom - fly_px(4) }
-            };
-            winrust_common::dwrite::draw_text(dc, tip, tr, pal().dim, DT_LEFT | DT_NOPREFIX | DT_WORDBREAK);
+            if over.is_empty() {
+                let tr = RECT { left: fly_px(10), top: fly_px(4), right: r.right - fly_px(10), bottom: r.bottom - fly_px(4) };
+                winrust_common::dwrite::draw_text(dc, fly_hint(), tr, pal().dim, DT_LEFT | DT_NOPREFIX | DT_WORDBREAK);
+            }
             SelectObject(dc, of);
             DeleteObject(f);
             BitBlt(wdc, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);

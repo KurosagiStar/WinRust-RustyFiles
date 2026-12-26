@@ -49,7 +49,7 @@ fn each_slot_draws_inside_the_button() {
         let f_glyph = bar_fonts()[2];
         let button = RECT { left: sc(2), top: sc(4), right: w, bottom: h - sc(4) };
         let devs = [dev(68, "\u{E7F6}", true), dev(14, "\u{E962}", true)];
-        paint(dc, NONE, f_glyph, button, &devs, |x, len| RECT { left: x, right: x + len, ..button });
+        paint(dc, (0.0, 0.0), f_glyph, button, &devs, |x, len| RECT { left: x, right: x + len, ..button });
         GdiFlush();
         let px = std::slice::from_raw_parts(bits, (w * h) as usize);
         let ink = |x0: i32, x1: i32, y0: i32, y1: i32| (y0..y1).any(|y| (x0..x1).any(|x| (px[(y * w + x) as usize] ^ blank) & 0xFF_FFFF != 0));

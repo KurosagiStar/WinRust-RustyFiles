@@ -221,6 +221,8 @@ mod clock_width;
 mod draw;
 mod layout;
 mod monitors;
+mod system;
+mod tray_choice;
 mod vertical;
 mod wnd;
 #[cfg(test)]

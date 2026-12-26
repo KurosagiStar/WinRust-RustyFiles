@@ -1,6 +1,7 @@
 use super::*;
 use super::layout::*;
 use super::layout::clock_w;
+use super::tray_choice::*;
 
 #[test]
 fn strip_at_the_monitors_edge() {
@@ -334,7 +335,7 @@ fn secondary_clock_fits_both_lines_at_each_scale() {
             };
             let required = clock_cell_w(text_size(dc, bold, &texts.0).0, text_size(dc, small, &texts.1).0);
             DeleteDC(dc);
-            assert_eq!(width - sc(6), required, "secondary clock at {scale}x");
+            assert_eq!(width - crate::status::bell::slot() - sc(6), required, "secondary clock at {scale}x");
         }
     }
     SCALE.set(old);
@@ -489,4 +490,22 @@ fn flyouts_menus_and_previews_open_beside_left_and_right_secondary_bars() {
     let narrow = [1920, 0, 2320, 1080]; // 400 px wide
     let narrow_left = bar_rect_edge(narrow, 60, Edge::Left);
     assert_eq!(panel_pos(false, Some(narrow), narrow_left, 360, 400, false, None, 8, Edge::Left), (1952, 672));
+}
+
+#[test]
+fn the_system_button_stands_between_the_tray_and_the_clock() {
+    let s = Side::new(true, true, 2, 96, 28).with_system(100);
+    assert_eq!((s.width(), s.sys_x(1000), s.tray_x(1000, 0)), (280, 804, 720));
+    assert_eq!([719, 720, 803, 804, 903, 904].map(|x| s.hit(1000, x)), [None, Some(CHEV), Some(TAPP + 1), Some(NONE), Some(NONE), Some(CLOCK)]);
+}
+
+#[test]
+fn a_monitors_own_icons_begin_as_the_ones_shown_and_may_be_none() {
+    let m = [1920, 0, 3840, 1080];
+    let keys = ["a.exe".to_string(), "b.exe".into(), "a.exe".into()];
+    let own = chosen(String::new(), m, &keys);
+    assert_eq!(kept(&own, m), ["", "a.exe", "b.exe"]);
+    assert_eq!(chosen(own.clone(), m, &[]), own);
+    let none = flipped(&flipped(&own, m, "a.exe"), m, "b.exe");
+    assert_eq!(kept(&none, m), [""]);
 }

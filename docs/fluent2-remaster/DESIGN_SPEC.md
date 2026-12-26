@@ -26,7 +26,8 @@ The current `topbar` Quick Settings flyout and Taskbar look dated (heavy blue ou
 ### Taskbar (`plugins/topbar/src/paint/`, `status/group.rs`)
 - **Surface:** dark Acrylic `#1C1C1C` @ ~84% opacity, `1px` top highlight `rgba(255,255,255,0.08)`.
 - **Accent:** the theme's, Windows' own (`accent=windows` in `colors.txt`, follows changes live) or a custom colour.
-- **Default look:** with no style chosen (`style.txt` missing) everything is Windows 11 light or dark, as Windows is; the bar is 85% opaque with Windows' blur, its symbols 16 px. Start comes first; the gear and the power buttons are off (`common/src/style/bar.rs`: `fresh_*`).
+- **Other monitors:** the same right end as the main bar (chevron, tray icons, language, system button, clock with bell); a panel opens over the bar that was clicked. Which apps each bar shows follows Windows' "Show my taskbar apps on" until it is set in the bar.
+- **Default look:** with no style chosen (`style.txt` missing) everything is Windows 11 light or dark, as Windows is; the bar is 85% opaque with Windows' blur, its symbols 16 px. Start comes first; the gear and the power buttons are off (`common/src/style/fresh.rs`).
 - **Height:** `48px` at 100% scale, never more than the native taskbar. The former "large" size (56px) is gone; a saved one reads as normal (`common/src/style/bar.rs`).
 - **App buttons:** centered `40x40px` hitboxes, `4px` corner radius, hover wash `rgba(255,255,255,0.08)`.
 - **Indicators:** `3px` tall: `16px` accent for the active window, `6px` for an open one, two dots for several windows, a wide progress bar while an app reports progress.

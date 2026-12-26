@@ -1,7 +1,7 @@
 //! Secondary bar layout, tray icon selection, and hit testing.
 
 use super::*;
-use super::monitors::invalidate;
+use super::tray_choice::icons;
 
 /// (left of the first button, button width) for `n` buttons on a bar `w` wide whose right `side` pixels hold the tray
 /// and the clock. Centred on the whole bar like the main one, pushed left only when the row would reach the right group;
@@ -25,25 +25,34 @@ pub(super) struct Side {
     pub(super) clock_w: i32, // 0 with the clock hidden: the tray then meets the bar's right edge
     pub(super) cell: i32,
     pub(super) widgets_w: i32, // 0 without widgets
+    pub(super) sys_w: i32, // the language and the system button (system.rs), between the tray and the clock
 }
 
 impl Side {
     pub(super) fn new(tray: bool, clock: bool, icons: usize, clock_w: i32, cell: i32) -> Side {
-        Side { tray, clock, icons: if tray { icons } else { 0 }, clock_w: if clock { clock_w.max(0) } else { 0 }, cell: cell.max(1), widgets_w: 0 }
+        Side { tray, clock, icons: if tray { icons } else { 0 }, clock_w: if clock { clock_w.max(0) } else { 0 }, cell: cell.max(1), widgets_w: 0, sys_w: 0 }
     }
 
     pub(super) fn with_widgets(self, widgets_w: i32) -> Side {
         Side { widgets_w: widgets_w.max(0), ..self }
     }
 
+    pub(super) fn with_system(self, sys_w: i32) -> Side {
+        Side { sys_w: sys_w.max(0), ..self }
+    }
+
+    pub(super) fn sys_x(&self, width: i32) -> i32 {
+        width - self.clock_w - self.sys_w
+    }
+
     /// The room the row of buttons leaves free on the right: the clock, the chevron, the icons shown and the widgets, 0 with all hidden.
     pub(super) fn width(&self) -> i32 {
-        self.widgets_w + self.clock_w + if self.tray { (self.icons as i32 + 1) * self.cell } else { 0 }
+        self.widgets_w + self.clock_w + self.sys_w + if self.tray { (self.icons as i32 + 1) * self.cell } else { 0 }
     }
 
     /// Left edge of tray cell `k` (the chevron is the leftmost, k = 0) on a bar `width` wide.
     pub(super) fn tray_x(&self, width: i32, k: usize) -> i32 {
-        width - self.clock_w - (self.icons as i32 + 1 - k as i32) * self.cell
+        self.sys_x(width) - (self.icons as i32 + 1 - k as i32) * self.cell
     }
 
     /// Left edge of the widgets, the leftmost of the group.
@@ -57,6 +66,9 @@ impl Side {
         if self.clock && x >= width - self.clock_w {
             return Some(CLOCK);
         }
+        if self.sys_w > 0 && x >= self.sys_x(width) {
+            return Some(NONE); // system::hit tells its parts apart
+        }
         if !self.tray || x < self.tray_x(width, 0) {
             return (self.widgets_w > 0 && x >= self.widgets_x(width)).then_some(NONE); // a widget is no button
         }
@@ -68,56 +80,18 @@ impl Side {
     }
 }
 
-/// A button is about 1.5x the icon wide with a hair of air between buttons: tighter than Windows' 8 px padding so the row
-/// stays compact while the icons themselves are large (24 px through the app icon size, see `icon_px`).
-pub(super) const BTN_W: i32 = 36; // button width, logical px
-const BTN_GAP: i32 = 2; // gap between buttons, logical px
+/// Buttons, gaps and tray cells as on the main bar.
+pub(super) const BTN_W: i32 = 40; // button width, logical px
+const BTN_GAP: i32 = 4; // gap between buttons, logical px
 
 pub(super) fn clock_w() -> i32 {
     // Measure under at_monitor's scale (kept until a font, the scale or a text changes). The paint rectangle also leaves
     // a 6 px outer inset.
-    super::clock_width::clock_cell() + sc(6)
+    super::clock_width::clock_cell() + crate::status::bell::slot() + sc(6)
 }
 
 pub(super) const CHEV: i32 = -20; // chooses the tray icons of this monitor
-const TRAY_W: i32 = 28; // one tray cell, logical px
-
-/// topbar-tray-monitors.txt: one "left,top<TAB>icon key" line per icon kept on a monitor.
-pub(super) fn kept(file: &str, monitor: [i32; 4]) -> Vec<String> {
-    let id = format!("{},{}\t", monitor[0], monitor[1]);
-    file.lines().filter_map(|l| l.strip_prefix(&id)).map(str::to_string).collect()
-}
-
-pub(super) fn flipped(file: &str, monitor: [i32; 4], key: &str) -> String {
-    let line = format!("{},{}\t{key}", monitor[0], monitor[1]);
-    let mut v: Vec<&str> = file.lines().filter(|l| *l != line).collect();
-    if v.len() == file.lines().count() {
-        v.push(&line);
-    }
-    v.join("\n")
-}
-
-fn tray_file() -> PathBuf {
-    appdata_file("topbar-tray-monitors.txt")
-}
-
-thread_local! {
-    pub(super) static KEPT: RefCell<Option<String>> = const { RefCell::new(None) }; // the file, read once: paint asks all the time
-}
-
-fn kept_file() -> String {
-    KEPT.with_borrow_mut(|k| k.get_or_insert_with(|| std::fs::read_to_string(tray_file()).unwrap_or_default()).clone())
-}
-
-pub(super) fn monitor_of(hwnd: HWND) -> [i32; 4] {
-    bars().into_iter().find(|b| b.0 == hwnd).map_or([0; 4], |b| b.1)
-}
-
-/// Indices into TAPPS of the running icons this bar shows.
-pub(super) fn icons(hwnd: HWND) -> Vec<usize> {
-    let keys = kept(&kept_file(), monitor_of(hwnd));
-    TAPPS.with_borrow(|t| (0..t.len()).filter(|&i| !t[i].hidden && keys.contains(&t[i].key)).collect())
-}
+const TRAY_W: i32 = 24; // one tray cell, logical px
 
 /// This bar's end group at the scale in effect, and the TAPPS indices of the tray icons it shows (none with the tray hidden).
 pub(super) fn right(hwnd: HWND) -> (Side, Vec<usize>) {
@@ -126,7 +100,8 @@ pub(super) fn right(hwnd: HWND) -> (Side, Vec<usize>) {
     let clock = crate::opt(crate::Opt::SecondNoClock) == 0;
     let clock_len = if !clock { 0 } else if vert() { vertical::clock_h() } else { clock_w() };
     let widgets = if crate::opt(crate::Opt::SecondNoWidgets) == 0 { crate::widgets::width() } else { 0 };
-    (Side::new(tray, clock, shown.len(), clock_len, sc(TRAY_W)).with_widgets(widgets), shown)
+    let system = if tray && !crate::mac_dock() { system::width() } else { 0 };
+    (Side::new(tray, clock, shown.len(), clock_len, sc(TRAY_W)).with_widgets(widgets).with_system(system), shown)
 }
 
 /// Tray icon `slot` of `side`, `size` px square, on a bar whose client area is `client`.
@@ -149,25 +124,6 @@ pub(crate) unsafe fn tray_icon_rects(index: usize) -> Vec<(HWND, RECT)> {
                 .then_some((window, if vert() { vertical::tray_icon_bounds(client, &side, slot, size) } else { tray_icon_bounds(client, &side, slot, size) }))
         })
     }).collect()
-}
-
-pub(super) unsafe fn choose(hwnd: HWND) {
-    let monitor = monitor_of(hwnd);
-    let keys = kept(&kept_file(), monitor);
-    let all: Vec<(String, String)> = TAPPS.with_borrow(|t| t.iter().filter(|x| !x.hidden).map(|x| (x.key.clone(), x.tip.lines().next().unwrap_or("").trim().to_string())).collect());
-    let items = all.iter().map(|(key, tip)| fly::MItem::new(if tip.is_empty() { key.clone() } else { tip.clone() }).on(keys.contains(key))).collect();
-    let head = (null_mut(), "\u{E7F4}", t!("Значки на этом мониторе", "Icons on this monitor", ja: "このモニターのアイコン", pt: "Ícones neste monitor", zh: "此显示器上的图标", es: "Iconos en este monitor", de: "Symbole auf diesem Monitor", fr: "Icônes sur cet écran", tr: "Bu ekrandaki simgeler", tw: "此顯示器上的圖示", uk: "Значки на цьому моніторі", ar: "الأيقونات على هذه الشاشة").to_string(), t!("Нажмите, чтобы показать или убрать", "Click to show or hide", ja: "クリックで表示 / 非表示", pt: "Clique para mostrar ou ocultar", zh: "点击显示或隐藏", es: "Haz clic para mostrar u ocultar", de: "Klicken zum Ein- oder Ausblenden", fr: "Cliquez pour afficher ou masquer", tr: "Göstermek veya gizlemek için tıklayın", tw: "按一下以顯示或隱藏", uk: "Натисніть, щоб показати або сховати", ar: "انقر للإظهار أو الإخفاء").to_string());
-    let mut b: RECT = zeroed();
-    GetWindowRect(hwnd, &mut b);
-    fly::menu(if vert() { (b.top + b.bottom) / 2 } else { (b.left + b.right) / 2 }, Some(head), items, move |i| {
-        if let Some((key, _)) = all.get(i) {
-            let new = flipped(&kept_file(), monitor, key);
-            let _ = std::fs::write(tray_file(), &new);
-            KEPT.set(Some(new));
-            invalidate();
-        }
-    });
-    fly::move_to_bar(fly::Kind::Menu, hwnd, at_top());
 }
 
 /// What choosing a bar's buttons needs of a BTNS entry: its monitor (`mon_id`, 0 = the primary bar's), its pin, its windows.
@@ -280,7 +236,7 @@ pub(super) unsafe fn hit(w: HWND, pos: i32) -> i32 {
     GetClientRect(w, &mut r);
     let axis = if vert() { r.bottom } else { r.right };
     let (side, _) = right(w);
-    if let Some(h) = side.hit(axis, pos) {
+    if let Some(h) = system::hit(&side, axis, pos).or_else(|| side.hit(axis, pos)) {
         return h;
     }
     let list = shown(w);

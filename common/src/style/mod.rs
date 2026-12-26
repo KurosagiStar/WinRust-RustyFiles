@@ -12,6 +12,7 @@ mod cache;
 mod corners;
 mod fonts;
 mod glass;
+mod fresh;
 mod menus;
 mod own;
 mod palette;
@@ -24,12 +25,13 @@ pub use classic::finish;
 pub use backdrop::{backdrop, set_glass};
 pub use bar::{
     AUTOHIDES, AutoHide, BAR_SIZES, ICON_SIZES, OPACITIES, SIDES, Side, align_left,
-    alttab_per_monitor, autohide, autohide_mode, bar_opacity, bar_size, floating, fresh_icon_size, fresh_opacity, fresh_option, icon_size,
+    alttab_per_monitor, autohide, autohide_mode, bar_opacity, bar_size, floating, icon_size,
     reset_side, set_align_left, set_alttab_per_monitor, set_autohide_mode, set_bar_opacity, set_bar_size,
     set_floating, set_icon_size, set_side, set_start_left, set_tray_all, side, start_left,
     tiling_top, tray_all, try_set_align_left, try_set_autohide_mode, try_set_bar_opacity, try_set_bar_size,
     try_set_icon_size, try_set_side, try_set_start_left,
 };
+pub use fresh::{fresh_icon_size, fresh_opacity, fresh_option};
 pub use corners::{CORNERS, Corners, corners, try_set_corners};
 pub use fonts::{
     custom_ui_font, icon_face, load_private_fonts, mac_face, sans_face, set_custom_ui_font,

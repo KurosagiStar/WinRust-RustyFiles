@@ -70,13 +70,16 @@ pub(crate) fn vol_tip() -> String {
     }
 }
 
+/// How lit and how pressed the main bar's button is.
+pub(crate) unsafe fn state(hot: i32) -> (f32, f32) {
+    (hv(SYS_GRP, has(hot) || fly::is_open(fly::Kind::Quick)), slots().iter().map(|s| press_t(s.0)).fold(0.0, f32::max))
+}
+
 /// Draws the button in `grp`. `at(start, length)` is the cell of a slot along the bar, in px from the first icon.
-pub(crate) unsafe fn paint(dc: HDC, hot: i32, f_glyph: HFONT, grp: RECT, devs: &[Dev], at: impl Fn(i32, i32) -> RECT) {
+pub(crate) unsafe fn paint(dc: HDC, (lit, press): (f32, f32), f_glyph: HFONT, grp: RECT, devs: &[Dev], at: impl Fn(i32, i32) -> RECT) {
     let mut slots = slots();
     slots[3].1 = if devs.is_empty() { 0 } else { SYS_DEV };
     if slots.iter().all(|s| s.1 == 0) { return; }
-    let lit = hv(SYS_GRP, has(hot) || fly::is_open(fly::Kind::Quick));
-    let press = slots.iter().map(|s| press_t(s.0)).fold(0.0, f32::max);
     let ground = mix(mix(pal().bg, tray::hover::color(), lit), pal().accent, 0.5 * press);
     if lit > 0.01 || press > 0.0 { fill(dc, grp, ground, sc(8)); }
     let mut start = 0;
