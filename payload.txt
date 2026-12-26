@@ -19,3 +19,6 @@ rs-wallpaper.exe = target/release/rs-wallpaper.exe
 wintools.exe = target/release/wintools.exe
 debloat.exe = target/release/debloat.exe
 purge.exe = target/release/purge.exe
+rustyfiles.exe = payload-ext/rustyfiles.exe
+directlook.exe = payload-ext/directlook.exe
+rustyfiles_dialog.dll = payload-ext/rustyfiles_dialog.dll

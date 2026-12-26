@@ -5,7 +5,7 @@ use super::*;
 /// Shell (`GetShellWindow()`), File Explorer, and Rust Explorer launch unrelated user apps, so only
 /// the window's own process should be ended for them.
 pub(super) fn may_sweep_descendants(image: &str, is_shell: bool) -> bool {
-    !is_shell && !image.ends_with(r"\explorer.exe") && !image.ends_with(r"\rust-explorer.exe")
+    !is_shell && !image.ends_with(r"\explorer.exe") && !image.ends_with(r"\rust-explorer.exe") && !image.ends_with(r"\rustyfiles.exe")
 }
 
 /// Every process of the app these windows belong to, the windows' own first. "End process" ended only the process

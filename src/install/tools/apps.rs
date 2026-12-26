@@ -49,21 +49,24 @@ pub(crate) fn files_dir() -> PathBuf {
     program_files().join("winrust-files")
 }
 
-pub(crate) const FILES_EXE: &str = "rs-files.exe";
+pub(crate) const FILES_EXE: &str = "rustyfiles.exe";
 
 pub(crate) fn files_install() -> Result<(), String> {
-    with_payload(&["rust-explorer.exe"], |d| {
+    with_payload(&["rustyfiles.exe", "directlook.exe", "rustyfiles_dialog.dll"], |d| {
         let dst = files_dir().join(FILES_EXE);
         i18n::proc::kill_exe(&dst);
+        i18n::proc::kill_exe(&files_dir().join("directlook.exe"));
         fs::create_dir_all(files_dir()).map_err(|e| e.to_string())?;
-        put(&d.join("rust-explorer.exe"), &dst)?;
-        soft("WinRust Explorer", shortcut(&start_lnk("WinRust Explorer"), &dst, ""));
+        for bin in ["rustyfiles.exe", "directlook.exe", "rustyfiles_dialog.dll"] {
+            put(&d.join(bin), &files_dir().join(bin))?;
+        }
+        soft("RustyFiles", shortcut(&start_lnk("RustyFiles"), &dst, ""));
         Ok(())
     })
 }
 
 pub(crate) fn files_uninstall() -> Result<(), String> {
-    tool_remove(FILES_EXE, &files_dir(), Some("WinRust Explorer"));
+    tool_remove(FILES_EXE, &files_dir(), Some("RustyFiles"));
     Ok(())
 }
 

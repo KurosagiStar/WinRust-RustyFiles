@@ -100,9 +100,15 @@ pub fn wlan_api() -> bool {
     })
 }
 
-/// The installed rust-explorer.
+/// The installed file manager: RustyFiles Legacy when bundled, otherwise rust-explorer.
 pub fn file_manager() -> Option<PathBuf> {
-    Some(PathBuf::from(launch::program_files_dir()).join(r"rust-explorer\rust-explorer.exe")).filter(|p| p.is_file())
+    let dir = PathBuf::from(launch::program_files_dir()).join("rust-explorer");
+    let rf = dir.join("rustyfiles.exe");
+    if rf.is_file() {
+        return Some(rf);
+    }
+    let rx = dir.join("rust-explorer.exe");
+    rx.is_file().then_some(rx)
 }
 
 /// Redirect Windows Explorer entry points only while the replacement is enabled.

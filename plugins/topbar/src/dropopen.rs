@@ -15,7 +15,7 @@ pub(crate) enum Plan {
 pub(crate) fn plan(exe: &str, file_manager: bool) -> Plan {
     let exe = exe.trim().to_lowercase();
     let name = exe.rsplit(['\\', '/']).next().unwrap_or("");
-    if file_manager || name == "rust-explorer.exe" || name == "explorer.exe" {
+    if file_manager || name == "rustyfiles.exe" || name == "rust-explorer.exe" || name == "explorer.exe" {
         return Plan::Folders;
     }
     // a Store app's exe lives in the protected package folder and starts by its app id, not by a path; the frame host stands

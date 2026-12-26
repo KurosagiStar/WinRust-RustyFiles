@@ -3,35 +3,14 @@ name: build
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths-ignore:
       - '**.md'
       - 'docs/**'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/labeler.yml'
-      - '.github/workflows/ai-moderator.yml'
-      - '.github/moderation/**'
-      - '.github/workflows/comment-moderation.yml'
-      - '.github/workflows/issue-claim.yml'
-      - '.github/workflows/labeler.yml'
-      - '.github/workflows/moderation-tests.yml'
-      - '.github/workflows/no-claude-credit.yml'
-      - '.github/workflows/store-manifest.yml'
-      - 'tests/moderation/**'
   pull_request:
     paths-ignore:
       - '**.md'
       - 'docs/**'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/labeler.yml'
-      - '.github/workflows/ai-moderator.yml'
-      - '.github/moderation/**'
-      - '.github/workflows/comment-moderation.yml'
-      - '.github/workflows/issue-claim.yml'
-      - '.github/workflows/labeler.yml'
-      - '.github/workflows/moderation-tests.yml'
-      - '.github/workflows/no-claude-credit.yml'
-      - '.github/workflows/store-manifest.yml'
-      - 'tests/moderation/**'
   workflow_dispatch:
 
 concurrency:
@@ -39,18 +18,13 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
-    name: ${{ matrix.name }}
+    name: build-x64
     timeout-minutes: 45
-    strategy:
-      fail-fast: false # an ARM64 failure must not cancel the x64 build, or the other way round
-      matrix:
-        # Run ARM64 only on main pushes and manual runs to halve Windows runner usage on PRs.
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"build","os":"windows-latest","artifact":"WinRust"}]' || '[{"name":"build","os":"windows-latest","artifact":"WinRust"},{"name":"build-arm64","os":"windows-11-arm","artifact":"WinRust-arm64"}]') }}
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     env:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
@@ -63,13 +37,12 @@ jobs:
             .
             plugins/rust-search
           cache-all-crates: true
-          # Save caches only from main so PR branches do not evict main against the 10 GB limit
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Check Traditional Chinese labels and placeholders
         run: python -X utf8 scripts/check-zh-tw.py
       - name: Check ADR-0001 300-line file ceiling
         run: python -X utf8 scripts/check-adr-lines.py
-      - name: Build all (plugins, payload, installer)
+      - name: Build all (plugins, RustyFiles payload, installer)
         run: powershell -ExecutionPolicy Bypass -File scripts\build-all.ps1
       - name: Test localized WinTools shortcuts
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-wintools-links.ps1
@@ -78,5 +51,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push'
         with:
-          name: ${{ matrix.artifact }}
+          name: WinRust-RustyFiles
           path: target/release/plugin-launcher.exe
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          Copy-Item target/release/plugin-launcher.exe WinRust-RustyFiles-Setup.exe -Force
+          gh release create ${{ github.ref_name }} WinRust-RustyFiles-Setup.exe --title "WinRust + RustyFiles ${{ github.ref_name }}" --notes "WinRust shell replacement bundled with RustyFiles Legacy (Windows x64)."

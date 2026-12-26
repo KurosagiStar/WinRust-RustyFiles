@@ -3,7 +3,7 @@
 use super::*;
 use i18n::files::{Target, windows_explorer};
 
-pub(super) const NAME: &str = "Rust Explorer";
+pub(super) const NAME: &str = "RustyFiles";
 pub(super) const UNPINNED: &str = "winrust:file-manager|";
 const EXPLORER_AUMID: &str = "microsoft.windows.explorer";
 
@@ -24,7 +24,7 @@ fn default_rust_link(exe: &str, installed: &std::path::Path) -> bool {
     if key(&installed.to_string_lossy()) == exe {
         return true;
     }
-    [("LOCALAPPDATA", r"plugin-launcher\bin\rust-explorer.exe"), ("ProgramFiles", r"topbar\rust-explorer.exe")]
+    [("LOCALAPPDATA", r"plugin-launcher\bin\rust-explorer.exe"), ("ProgramFiles", r"topbar\rust-explorer.exe"), ("ProgramFiles", r"rust-explorer\rustyfiles.exe"), ("ProgramFiles", r"winrust-files\rustyfiles.exe")]
         .iter().any(|(base, path)| std::env::var_os(base).is_some_and(|base| key(&PathBuf::from(base).join(path).to_string_lossy()) == exe))
 }
 
@@ -87,6 +87,9 @@ pub(super) unsafe fn target(path: &str, installed: &std::path::Path) -> Option<T
 }
 
 pub(super) unsafe fn window(w: HWND, exe: &str) -> bool {
+    if std::path::Path::new(exe).file_name().is_some_and(|name| name.eq_ignore_ascii_case("rustyfiles.exe")) {
+        return true;
+    }
     if !std::path::Path::new(exe).file_name().is_some_and(|name| name.eq_ignore_ascii_case("rust-explorer.exe")) {
         return false;
     }

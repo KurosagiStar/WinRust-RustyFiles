@@ -120,12 +120,12 @@ pub(crate) fn rx_install() -> Result<(), String> {
     let sid = sid.as_str();
     ensure_user_hive_loaded(sid)?;
     let mut stopped = false;
-    let r = with_payload(&["rust-explorer.exe", "rs-shell.exe"], |d| {
+    let r = with_payload(&["rust-explorer.exe", "rs-shell.exe", "rustyfiles.exe", "directlook.exe", "rustyfiles_dialog.dll"], |d| {
         // an antivirus may delete a freshly unpacked exe: find out before the running copies are stopped
-        for n in ["rust-explorer.exe", "rs-shell.exe"] {
+        for n in ["rust-explorer.exe", "rs-shell.exe", "rustyfiles.exe", "directlook.exe", "rustyfiles_dialog.dll"] {
             staged(&d.join(n))?;
         }
-        for n in ["rs-shell.exe", "rust-explorer.exe"] {
+        for n in ["rs-shell.exe", "rust-explorer.exe", "rustyfiles.exe", "directlook.exe"] {
             let _ = run("taskkill", &["/f", "/im", n]); // an update: a running exe cannot be overwritten
         }
         stopped = true;
@@ -134,9 +134,12 @@ pub(crate) fn rx_install() -> Result<(), String> {
             run("reg", &["add", RX_STATE, "/f"])?;
             trim_write(RX_SETUP_PENDING, 1)?;
         }
-        let (fm, sh) = (rx_dir().join("rust-explorer.exe"), rx_dir().join("rs-shell.exe"));
-        put(&d.join("rust-explorer.exe"), &fm)?;
+        let (fm, sh) = (rx_dir().join("rustyfiles.exe"), rx_dir().join("rs-shell.exe"));
+        put(&d.join("rust-explorer.exe"), &rx_dir().join("rust-explorer.exe"))?;
         put(&d.join("rs-shell.exe"), &sh)?;
+        put(&d.join("rustyfiles.exe"), &fm)?;
+        put(&d.join("directlook.exe"), &rx_dir().join("directlook.exe"))?;
+        put(&d.join("rustyfiles_dialog.dll"), &rx_dir().join("rustyfiles_dialog.dll"))?;
         // folders and drives opened by other programs, the desktop, Win+R: rust-explorer. DelegateExecute is emptied on purpose:
         // while it is set, Windows ignores the command and uses Explorer's built-in handler.
         // Another file manager's verbs (Directory Opus, Total Commander) are exported first, once, and imported back on uninstall.
@@ -192,7 +195,7 @@ pub(crate) fn rx_install() -> Result<(), String> {
             remove_dword(RX_SETUP_PENDING)?;
         }
         // the bar's Start panel and the search list Start Menu shortcuts only: without one rust-explorer has no entry (and no icon) there
-        soft(t!("ярлык «Rust Explorer» в меню Пуск не создан", "Start menu shortcut 'Rust Explorer' was not created", ar: "لم يُنشأ اختصار قائمة ابدأ 'Rust Explorer'", ja: "スタート メニューのショートカット「Rust Explorer」を作成できませんでした", pt: "O atalho 'Rust Explorer' do menu Iniciar não foi criado", zh: "开始菜单快捷方式「Rust Explorer」未创建", es: "no se creó el acceso directo «Rust Explorer» del menú Inicio", de: "Die Startmenü-Verknüpfung „Rust Explorer“ wurde nicht erstellt", fr: "le raccourci « Rust Explorer » du menu Démarrer n’a pas été créé", tr: "Başlat menüsünde 'Rust Explorer' oluşturamadım", tw: "未建立「開始」功能表捷徑「Rust Explorer」", uk: "ярлик «Rust Explorer» у меню «Пуск» не створено"), shortcut(&start_lnk("Rust Explorer"), &fm, ""));
+        soft(t!("ярлык «RustyFiles» в меню Пуск не создан", "Start menu shortcut 'RustyFiles' was not created", ar: "لم يُنشأ اختصار قائمة ابدأ 'RustyFiles'", ja: "スタート メニューのショートカット「RustyFiles」を作成できませんでした", pt: "O atalho 'RustyFiles' do menu Iniciar não foi criado", zh: "开始菜单快捷方式「RustyFiles」未创建", es: "no se creó el acceso directo «RustyFiles» del menú Inicio", de: "Die Startmenü-Verknüpfung „RustyFiles“ wurde nicht erstellt", fr: "le raccourci « RustyFiles » du menu Démarrer n’a pas été créé", tr: "Başlat menüsünde 'RustyFiles' oluşturamadım", tw: "未建立「開始」功能表捷徑「RustyFiles」", uk: "ярлик «RustyFiles» у меню «Пуск» не створено"), shortcut(&start_lnk("RustyFiles"), &fm, ""));
         // Start it now, with the user's normal token. The logon task does exactly that (the user's limited token, --overlay);
         // `explorer.exe <shortcut>` is only the fallback: with Explorer not the shell it shows "File system error
         // (-2147219195)" instead of opening the shortcut.
@@ -264,7 +267,7 @@ pub(crate) fn rx_uninstall() -> Result<(), String> {
         }
         if errs.is_empty() { Ok(()) } else { Err(errs.join("; ")) }
     };
-    for n in ["rs-shell.exe", "rust-explorer.exe"] {
+    for n in ["rs-shell.exe", "rust-explorer.exe", "rustyfiles.exe", "directlook.exe"] {
         let _ = run("taskkill", &["/f", "/im", n]);
     }
     winrust_common::settings::ensure_explorer_shell();
@@ -276,6 +279,7 @@ pub(crate) fn rx_uninstall() -> Result<(), String> {
     let _ = fs::remove_file(rx_lnk());
     // Complete the shell hand-off even if a service failed to return to its saved state.
     service_restore?;
+    let _ = fs::remove_file(start_lnk("RustyFiles"));
     let _ = fs::remove_file(start_lnk("Rust Explorer"));
     let remove_snapshot = run("reg", &["delete", RX_STATE, "/f"]);
     if has_snapshot || saved_sid.is_some() {
