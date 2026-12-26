@@ -107,14 +107,19 @@ pub(super) fn reload() -> bool {
 
 /// Update the effective look on a Windows appearance notification: whether this program looks different now. No settings are written.
 pub fn refresh_windows_look() -> bool {
-    let shared = refresh_shared();
+    let shared = refresh_shared() | super::palette::refresh_accent();
     super::own::refresh().unwrap_or(shared)
 }
 
 fn refresh_shared() -> bool {
     let mut state = STATE.lock().unwrap();
     let before = state.active();
-    if before.is_none() { return false; }
+    if before.is_none() {
+        drop(state); // bar_style() looks at it too
+        let before = super::bar_style();
+        super::reload_manual_style(); // no style chosen: it goes with Windows as well
+        return super::bar_style() != before;
+    }
     state.light = windows_is_light();
     state.active() != before
 }

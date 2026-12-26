@@ -25,11 +25,13 @@ The current `topbar` Quick Settings flyout and Taskbar look dated (heavy blue ou
 
 ### Taskbar (`plugins/topbar/src/paint/`, `status/group.rs`)
 - **Surface:** dark Acrylic `#1C1C1C` @ ~84% opacity, `1px` top highlight `rgba(255,255,255,0.08)`.
+- **Accent:** the theme's, Windows' own (`accent=windows` in `colors.txt`, follows changes live) or a custom colour.
+- **Default look:** with no style chosen (`style.txt` missing) everything is Windows 11 light or dark, as Windows is; the bar is 85% opaque with Windows' blur, its symbols 16 px. Start comes first; the gear and the power buttons are off (`common/src/style/bar.rs`: `fresh_*`).
 - **Height:** `48px` at 100% scale, never more than the native taskbar. The former "large" size (56px) is gone; a saved one reads as normal (`common/src/style/bar.rs`).
 - **App buttons:** centered `40x40px` hitboxes, `4px` corner radius, hover wash `rgba(255,255,255,0.08)`.
 - **Indicators:** `3px` tall: `16px` accent for the active window, `6px` for an open one, two dots for several windows, a wide progress bar while an app reports progress.
 - **Start icon:** the four flat panes of Windows 11 in their own blue, not tinted by the accent.
-- **Buttons beside Start:** chosen by the user (Search, Task View, Show desktop, Clipboard, Settings). Done in `topbar`: `power/extra.rs`; the last three are off by default. Their order is fixed.
+- **Buttons beside Start:** chosen by the user (Search, Task View, Show desktop, Clipboard, Settings). Start, Search and Task View are drawn as Windows 11's own (`paint/logo.rs`). Done in `topbar`: `power/extra.rs`; the last three are off by default. Their order is fixed.
 - **System button (done):** network, sound, battery and Bluetooth are one button that opens Quick Settings.
   - Icons only, no percentages; one tooltip lists network, volume, battery and every device's level.
   - Bluetooth shows its symbol while a device that reports its battery is connected. At 20% or less that device's own icon takes the place, with an amber level line under it.

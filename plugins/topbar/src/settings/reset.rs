@@ -3,18 +3,18 @@
 use super::*;
 
 pub(super) unsafe fn reset_section(h: HWND, s: usize) {
-    use i18n::style::{self as st, Style};
+    use i18n::style as st;
     if bar_settings_locked() && s != 7 {
         RESET_ARMED.set(false);
         InvalidateRect(h, null(), 0);
         return; // the policy forbids changing bar settings: their reset too, as in `activate`
     }
     macro_rules! off {
-        ($($o:expr),*) => {{ $(crate::set_opt($o, 0));* }};
+        ($($o:expr),*) => {{ $(crate::set_opt($o, crate::options::fresh($o as usize)));* }};
     }
     match s {
         0 => {
-            st::Theme { name: String::new(), style: Style::Normal, colors: [u32::MAX; 7], opacity: 100 }.apply();
+            st::Theme::fresh().apply();
             off!(Opt::PreviewGlass, Opt::DimIdle, Opt::DimStrength, Opt::DimDelay, Opt::FlatBar);
             relook(false);
             second::invalidate();
@@ -27,7 +27,7 @@ pub(super) unsafe fn reset_section(h: HWND, s: usize) {
         2 => {
             st::reset_side();
             st::set_bar_size(1);
-            st::set_icon_size(60);
+            st::set_icon_size(st::fresh_icon_size());
             st::set_autohide_mode(st::AutoHide::Off);
             st::set_floating(false);
             off!(Opt::HideDelay, Opt::FitContent, Opt::AppIconPx, Opt::NoIconContrast, Opt::IndicatorStyle, Opt::Attention, Opt::FontPct, Opt::FloatDock, Opt::DockSpace, Opt::Spacing, Opt::TrayIconPx, Opt::SystemIcons, Opt::NoChargeAnim, Opt::SideTitles, Opt::NavigationIconPx);
@@ -41,7 +41,7 @@ pub(super) unsafe fn reset_section(h: HWND, s: usize) {
             st::set_start_left(false);
             st::set_tray_all(false);
             off!(Opt::StartProgram, Opt::StartFirst, Opt::NeverCombine, Opt::NoSearch, Opt::SearchPill, Opt::NoTaskView, Opt::NoStore, Opt::StartGrid, Opt::StartWin7, Opt::StartAll, Opt::NoDiscordCount, Opt::Keyboard, Opt::NoLang, Opt::NoNet, Opt::NoSound, Opt::NoDeviceBattery, Opt::NoGear, Opt::NoStartPins, Opt::RecycleBin, Opt::DesktopBtn, Opt::ClipboardBtn, Opt::SettingsBtn, Opt::NoBell, Opt::CalFolded, Opt::NoStartAll, Opt::StartPlaces, Opt::PowerOrder, Opt::CpuWidget, Opt::MemWidget, Opt::GpuWidget, Opt::NetWidget, Opt::CompactStats, Opt::NoStartSearch, Opt::StartRecent, Opt::HideStartPower);
-            crate::set_power_shown(true);
+            crate::set_power_shown(false);
             refresh_buttons();
             second::invalidate();
             relook(true);
@@ -99,9 +99,9 @@ pub(super) unsafe fn reset_everything() {
     clock_format::reset();
     preferences::reset();
     i18n::style::reset_all();
-    crate::OPTS.iter().for_each(|o| crate::set_opt(o.0, 0));
+    crate::OPTS.iter().for_each(|o| crate::set_opt(o.0, crate::options::fresh(o.0 as usize)));
     crate::barmon::set_chosen("");
-    crate::set_power_shown(true);
+    crate::set_power_shown(false);
     crate::set_stick(false);
     crate::tiler::stop();
     _ = std::fs::remove_file(crate::barmenu::file()); // the menu's order and the lock go back to their own defaults too

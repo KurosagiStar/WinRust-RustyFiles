@@ -24,7 +24,7 @@ pub use classic::finish;
 pub use backdrop::{backdrop, set_glass};
 pub use bar::{
     AUTOHIDES, AutoHide, BAR_SIZES, ICON_SIZES, OPACITIES, SIDES, Side, align_left,
-    alttab_per_monitor, autohide, autohide_mode, bar_opacity, bar_size, floating, icon_size,
+    alttab_per_monitor, autohide, autohide_mode, bar_opacity, bar_size, floating, fresh_icon_size, fresh_opacity, fresh_option, icon_size,
     reset_side, set_align_left, set_alttab_per_monitor, set_autohide_mode, set_bar_opacity, set_bar_size,
     set_floating, set_icon_size, set_side, set_start_left, set_tray_all, side, start_left,
     tiling_top, tray_all, try_set_align_left, try_set_autohide_mode, try_set_bar_opacity, try_set_bar_size,
@@ -45,7 +45,7 @@ pub use menus::{high_contrast, menus, set_menu_theme, uxtheme_mode};
 pub use own::{OwnStyle, set_own_style, tools_style, try_set_tools_style};
 pub use palette::{
     BAD, COLOR_NAMES, GOOD, MAC_LIGHT, PALS, Pal, WARN, card, custom_colors, mix, on_accent, pal,
-    reset_custom, rgb, set_custom_color, try_reset_custom, try_set_custom_color,
+    ACCENT, WINDOWS_ACCENT, accent_source, accent_sources, reset_custom, rgb, set_custom_color, try_reset_custom, try_set_custom_color,
 };
 pub use storage::{SHARED_FILES, data_dir, data_file, is_writable, write_atomic_bytes};
 pub use themes::{Theme, reset_all, save_themes, themes, themes_from_text, themes_text};
@@ -177,6 +177,7 @@ pub fn reload() {
     invalidate_fonts();
     invalidate_corners();
     reload_manual_style();
+    palette::refresh_accent();
     if windows_looks::reload() {
         invalidate_colors();
         invalidate_opacity();
@@ -187,7 +188,13 @@ fn reload_manual_style() {
     crate::reload_lang(); // the same broadcast also announces a language switch
     // WINRUST_STYLE overrides the file for this process only (to look at a style without switching every window)
     let name = std::env::var("WINRUST_STYLE").ok().or_else(|| read_file("style.txt"));
-    store(Style::parse(&name.unwrap_or_default()));
+    let name = name.unwrap_or_default();
+    store(if name.trim().is_empty() { fresh_style() } else { Style::parse(&name) });
+}
+
+/// The style until one is chosen: Windows 11 light or dark, whichever Windows is in.
+pub fn fresh_style() -> Style {
+    if windows_looks::windows_is_light() { Style::Win11Light } else { Style::Win11Dark }
 }
 
 /// The style this program shows: the shared one, unless it has its own (`set_own_style`).

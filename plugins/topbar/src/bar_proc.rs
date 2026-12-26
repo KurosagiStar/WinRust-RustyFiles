@@ -266,7 +266,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
 unsafe fn reload_bar_opts(hwnd: HWND, hint: usize) {
     let rd = |f: &str| std::fs::read_to_string(options::appdata_file(f)).ok().and_then(|s| s.trim().parse::<u32>().ok());
     let raw = OPTS.map(|(_, f)| rd(f));
-    let mut next = raw.map(|v| v.unwrap_or(0));
+    let mut next = std::array::from_fn::<u32, { OPTS.len() }, _>(|i| raw[i].unwrap_or_else(|| options::fresh(i)));
     next[Opt::IslandRest as usize] = raw[Opt::IslandRest as usize].or_else(|| raw[Opt::IslandSlim as usize].filter(|&v| v != 0).map(|_| 0)).or_else(|| raw[Opt::IslandKeepOpen as usize].filter(|&v| v != 0).map(|_| 2)).unwrap_or(0);
     next[Opt::Attention as usize] = attention::Mode::from_opt(next[Opt::Attention as usize]) as u32;
     let vals = options::opt_vals();

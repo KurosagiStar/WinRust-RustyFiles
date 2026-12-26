@@ -153,6 +153,8 @@ fn power_buttons_at_rest_keep_translucent_bar_background() {
         let _pm = winrust_common::dwrite::premultiplied_scope(true);
         SetBkMode(dc, TRANSPARENT as i32);
 
+        std::fs::create_dir_all(std::env::var_os("APPDATA").unwrap()).unwrap(); // the test's own profile
+        crate::set_power_shown(true); // off until chosen
         for style in [Style::Win11Light, Style::Win11Dark, Style::Normal] {
             set_own_style(OwnStyle::Fixed(style));
             // The hover drawn for the previous style fades out over time: without this its rest looks like a pill.

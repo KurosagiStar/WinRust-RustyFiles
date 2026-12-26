@@ -52,11 +52,12 @@ pub(crate) fn hibernate_glyph() -> &'static str {
 }
 
 pub(crate) fn power_shown() -> bool {
-    !power_off_marker().exists()
+    let saved = std::fs::read_to_string(power_off_marker()).ok().map(|s| u32::from(s.trim() != "0"));
+    saved.unwrap_or_else(|| i18n::style::fresh_option("topbar-no-power.txt")) == 0
 }
 
 pub(crate) fn set_power_shown(on: bool) {
-    let _ = if on { std::fs::remove_file(power_off_marker()) } else { std::fs::write(power_off_marker(), "1") };
+    let _ = std::fs::write(power_off_marker(), if on { "0" } else { "1" });
 }
 
 /// Start's power buttons, left to right: lock, switch user (with other accounts on the PC), sign out, sleep, hibernate (where

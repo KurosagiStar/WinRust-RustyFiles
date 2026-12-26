@@ -12,6 +12,9 @@ pub(super) fn appdata_file(name: &str) -> PathBuf {
     PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join(name)
 }
 
+/// The value of OPTS[i] while its file is missing.
+pub(super) fn fresh(i: usize) -> u32 { i18n::style::fresh_option(OPTS[i].1) }
+
 fn read_opt_file(name: &str) -> Option<u32> {
     std::fs::read_to_string(appdata_file(name)).ok().and_then(|s| s.trim().parse().ok())
 }
@@ -39,7 +42,7 @@ fn resolve_island_rest(rest: Option<u32>, slim: Option<u32>, keep_open: Option<u
 pub(super) fn opt_vals() -> &'static [std::sync::atomic::AtomicU32; OPTS.len()] {
     OPT_VALS.get_or_init(|| {
         let raw = OPTS.map(|(_, f)| read_opt_file(f));
-        let mut vals = raw.map(|v| v.unwrap_or(0));
+        let mut vals = std::array::from_fn::<u32, { OPTS.len() }, _>(|i| raw[i].unwrap_or_else(|| fresh(i)));
         vals[Opt::IslandRest as usize] = resolve_island_rest(
             raw[Opt::IslandRest as usize],
             raw[Opt::IslandSlim as usize],
@@ -150,7 +153,7 @@ pub(crate) fn set_opt(o: Opt, v: u32) {
         if !bar.is_null() { unsafe { PostMessageW(bar, DIM_CHANGED, 0, 0); } }
     }
     let f = appdata_file(OPTS[o as usize].1);
-    let _ = if v == 0 { std::fs::remove_file(f) } else { std::fs::write(f, v.to_string()) };
+    let _ = if v == fresh(o as usize) { std::fs::remove_file(f) } else { std::fs::write(f, v.to_string()) };
     if matches!(o, Opt::NoDeviceBattery) { devbat::on_opt_change(v != 0); }
     if matches!(o, Opt::StartProgram) { start_program::forget(); }
     // The global reset uses the same setting path as the explicit Off choice.

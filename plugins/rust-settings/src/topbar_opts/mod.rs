@@ -82,11 +82,11 @@ fn read_opt_in(dir: &std::path::Path, name: &str) -> Option<u32> {
 
 fn write_opt_in(dir: &std::path::Path, name: &str, v: u32) {
     let f = dir.join(name);
-    let _ = if v == 0 { std::fs::remove_file(f) } else { std::fs::write(f, v.to_string()) };
+    let _ = if v == winrust_common::style::fresh_option(name) { std::fs::remove_file(f) } else { std::fs::write(f, v.to_string()) };
 }
 
 pub(super) fn read_opt(name: &str) -> u32 {
-    appdata_dir().and_then(|d| read_opt_in(&d, name)).unwrap_or(0)
+    appdata_dir().and_then(|d| read_opt_in(&d, name)).unwrap_or_else(|| winrust_common::style::fresh_option(name))
 }
 
 pub(super) fn write_opt(name: &str, v: u32, hint: usize) {

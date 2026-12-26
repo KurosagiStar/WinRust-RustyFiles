@@ -91,7 +91,7 @@ pub(super) unsafe fn windows_mark(dc: HDC, cx: f32, cy: f32, s: f32, c: u32, a: 
 }
 
 /// A magnifier, drawn (the icon font is sized by the icon setting, a drawn one stays crisp at any size).
-pub(super) unsafe fn magnifier(dc: HDC, cx: f32, cy: f32, s: f32, c: u32, a: f32) {
+pub(crate) unsafe fn magnifier(dc: HDC, cx: f32, cy: f32, s: f32, c: u32, a: f32) {
     let g = canvas(dc);
     if g.is_null() {
         return;

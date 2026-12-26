@@ -275,6 +275,14 @@ pub(crate) unsafe fn apply_opacity(hwnd: HWND) {
         return;
     }
     layer(hwnd, i18n::style::bar_opacity() < 100);
+    blur(hwnd);
+}
+
+/// Windows 11's bar blurs what shows through it. Again after every placement: that takes the glass away.
+pub(crate) unsafe fn blur(bar: HWND) {
+    use i18n::style::Style;
+    let on = matches!(style(), Style::Win11Light | Style::Win11Dark) && i18n::style::bar_opacity() < 100;
+    i18n::style::set_glass(bar, pal().bg, on.then_some(1)); // the bar's own picture has the colour
 }
 
 fn pct(v: impl std::fmt::Display) -> String {

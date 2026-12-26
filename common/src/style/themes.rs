@@ -1,6 +1,6 @@
 //! Saved look templates (themes.txt), shareable look codes, and bar settings reset.
 use super::{
-    AutoHide, Corners, Style, bar_opacity, broadcast, clear_tray_all, colors_text, parse_colors, read_colors, read_file,
+    AutoHide, Corners, Style, bar_opacity, broadcast, fresh_icon_size, fresh_opacity, fresh_style, clear_tray_all, colors_text, parse_colors, read_colors, read_file,
     save_colors, set_align_left, set_alttab_per_monitor, set_autohide_mode, set_bar_opacity, style, windows_looks,
     set_bar_size, set_floating, set_icon_size, reset_side, set_start_left, set_style, try_set_corners, write_file,
 };
@@ -16,6 +16,11 @@ pub struct Theme {
 }
 
 impl Theme {
+    /// The look of a fresh install.
+    pub fn fresh() -> Theme {
+        let style = fresh_style();
+        Theme { name: String::new(), style, colors: [u32::MAX; 7], opacity: fresh_opacity(style) }
+    }
     pub(super) fn line(&self) -> String {
         format!("{}\t{}\t{}\t{}", self.name.replace(['\t', '\r', '\n'], " "), self.style.name(), self.opacity, colors_text(&self.colors, ";"))
     }
@@ -129,7 +134,6 @@ pub fn themes_from_text(text: &str) -> Vec<Theme> {
 pub fn reset_all() {
     reset_side();
     set_bar_size(1);
-    set_icon_size(60);
     set_autohide_mode(AutoHide::Off);
     set_floating(false);
     set_align_left(!crate::win11()); // as a fresh install on this Windows: left on 10, centered on 11
@@ -137,6 +141,7 @@ pub fn reset_all() {
     set_start_left(false);
     set_alttab_per_monitor(false);
     let _ = try_set_corners(Corners::Style);
-    Theme { name: String::new(), style: Style::Normal, colors: [u32::MAX; 7], opacity: 100 }.apply();
+    Theme::fresh().apply();
+    set_icon_size(fresh_icon_size());
 }
 

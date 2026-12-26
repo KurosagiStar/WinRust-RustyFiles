@@ -66,7 +66,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     // a button being dragged follows the pointer (drawn last, on top); the others glide to their slots
     let dragging = BUTTON_DRAG.with_borrow(|d| d.as_ref().filter(|d| d.moved).map(|d| (d.button.clone(), d.cur_x - d.grab)));
     let hot = if dragging.is_some() { -1 } else { HOT.get() };
-    let active_bg = mix(pal().active, pal().accent, 0.12); // the focused app's button: a hint of the accent, not plain grey
+    let active_bg = pal().active;
     let rad = bar_btn_rad();
     let win98 = style() == i18n::style::Style::Win98;
     let mark_gap = bar_mark_gap();
@@ -156,8 +156,8 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         }
     });
 
-    // a hairline between the app buttons and the tray side
-    fill(dc, RECT { left: l.apps.0 - sc(5), top: mid - sc(9), right: l.apps.0 - sc(5) + 1, bottom: mid + sc(9) }, pal().line, 0);
+    // a hairline between the app buttons and the tray side: only in the two old styles
+    if win98 || win7() { fill(dc, RECT { left: l.apps.0 - sc(5), top: mid - sc(9), right: l.apps.0 - sc(5) + 1, bottom: mid + sc(9) }, pal().line, 0); }
 
     if win98 { // the notification area is one sunken field
         fill(dc, RECT { left: l.apps.0 - sc(2), top, right: l.clock.1, bottom: bot }, mix(pal().bg, 0, 0.06), rad);
@@ -199,7 +199,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     }
     let grp = RECT { left: tb.left + sc(lang_slot() + 2), top, right: tb.right, bottom: bot };
     crate::status::group::paint(dc, hot, f_glyph, grp, &crate::devbat::list(), |d, len| cell(tb.left + sc(lang_slot()) + d, len));
-    SelectObject(dc, f_bold);
+    SelectObject(dc, if win98 || win7() { f_bold } else { f_small });
     if lang_slot() > 0 { paint_language(dc, cell(tb.left, sc(lang_slot())), pal().text); }
 
     // time (semibold) over the date (dimmed); the cell is as wide as the wider line, so both get the same air
@@ -208,11 +208,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         glow(dc, CLOCK, hot == CLOCK || fly::is_open(fly::Kind::Cal) && !fly::month_only(), cb, pal().bg, pal().hover, sc(8));
         let (cb, bell) = crate::status::bell::split(cb);
         crate::status::bell::paint(dc, bell, f_glyph, f_small);
-        let (tm, dt) = clock_texts();
-        SelectObject(dc, f_bold);
-        text(dc, &tm, RECT { left: cb.left, top: cb.top, right: cb.right, bottom: if dt.is_empty() { cb.bottom } else { mid + sc(1) } }, pal().text, DT_CENTER);
-        SelectObject(dc, f_small);
-        text(dc, &dt, RECT { left: cb.left, top: mid - sc(1), right: cb.right, bottom: cb.bottom }, mix(pal().dim, pal().text, 0.35), DT_CENTER);
+        paint_clock(dc, cb, f_bold, f_small);
     }
     // Windows 7: the show-desktop strip at the bar's right end — layout() reserves sc(showdesk_w()) right of the
     // clock, and hit() sends a click there to SHOWDESK (#87's sliver, now wide enough to aim at)

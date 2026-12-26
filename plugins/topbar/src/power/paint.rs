@@ -119,7 +119,7 @@ pub(crate) unsafe fn paint_lead(dc: HDC, l: &Layout, hot: i32, f_glyph: HFONT, c
             continue;
         }
         glow(dc, k, hot == k, icon_cell, pal().bg, pal().hover, sc(8));
-        text(dc, glyph, icon_cell, if hot == k { pal().text } else { mix(pal().dim, pal().text, 0.5) }, DT_CENTER);
+        if !crate::paint::windows_icon(dc, k, icon_cell, hot == k) { text(dc, glyph, icon_cell, if hot == k { pal().text } else { mix(pal().dim, pal().text, 0.5) }, DT_CENTER); }
         SelectObject(dc, f_glyph);
     }
 }

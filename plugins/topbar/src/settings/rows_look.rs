@@ -44,6 +44,12 @@ pub(super) unsafe fn theme_rows() -> Vec<Row> {
         let cur = st::custom_colors().unwrap_or([u32::MAX; 7]);
         let p = st::pal();
         let now = [p.bg, p.line, p.hover, p.active, p.accent, p.text, p.dim]; // what is shown now: the dialog starts there
+        let from: Vec<_> = st::accent_sources().into_iter().enumerate().map(|(i, s)| (i, s.to_string())).collect();
+        v.push(choice(t!("Акцентный цвет", "Accent color", ar: "لون التمييز", ja: "アクセント カラー", pt: "Cor de destaque", zh: "强调色", es: "Color de énfasis", de: "Akzentfarbe", fr: "Couleur d'accentuation", tr: "Vurgu rengi", tw: "強調色", ko: "강조색", uk: "Акцентний колір"), &from, st::accent_source(), move |i| {
+            if i == 2 { return pick_color(st::ACCENT, now[st::ACCENT]); }
+            st::set_custom_color(st::ACCENT, (i == 1).then_some(st::WINDOWS_ACCENT));
+            relook(false);
+        }));
         for (i, n) in names.into_iter().enumerate() {
             let mine = if cur[i] != u32::MAX { t!("свой", "custom", ar: "مخصص", ja: "カスタム", pt: "personalizada", zh: "自定义", es: "personalizado", de: "eigene", fr: "personnalisé", tr: "özel", tw: "自訂", ko: "사용자 지정", uk: "власний") } else { "" };
             v.push(Row::new(n, Kind::Action, move |_| pick_color(i, now[i])).swatch(now[i]).hint(mine));

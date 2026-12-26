@@ -14,12 +14,14 @@ pub(super) fn glow_row(y: i32, ramp: i32, lit: u32, bg: u32, flat: bool) -> u32 
 /// Paints the general bar background over `cr`; `flat` leaves out the glow, the hairline and the light catch.
 pub(super) unsafe fn frosted_layer(dc: HDC, cr: RECT, flat: bool) {
     let h = cr.bottom;
+    // Windows 11's own bar: one plain colour under a hairline
+    let plain = matches!(style(), i18n::style::Style::Win11Light | i18n::style::Style::Win11Dark);
     let lit = mix(pal().bg, pal().text, 0.045);
     if vert() {
         fill(dc, cr, pal().bg, 0);
     } else {
         for y in 0..h {
-            fill(dc, RECT { left: 0, top: y, right: cr.right, bottom: y + 1 }, glow_row(y, sc(18), lit, pal().bg, flat), 0);
+            fill(dc, RECT { left: 0, top: y, right: cr.right, bottom: y + 1 }, glow_row(y, sc(18), lit, pal().bg, flat || plain), 0);
         }
     }
     winrust_common::style::backdrop(dc, cr, sc(100) as f32 / 100.0);
@@ -35,7 +37,7 @@ pub(super) unsafe fn frosted_layer(dc: HDC, cr: RECT, flat: bool) {
     if !vert() {
         fill(dc, RECT { left: 0, top: edge, right: cr.right, bottom: edge + 1 }, pal().line, 0);
     }
-    if !at_top() && !vert() {
+    if !at_top() && !vert() && !plain {
         fill(dc, RECT { left: 0, top: 1, right: cr.right, bottom: 2 }, mix(pal().bg, pal().text, 0.08), 0);
     }
 }

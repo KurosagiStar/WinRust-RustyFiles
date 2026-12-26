@@ -19,12 +19,13 @@ fn aurora_switch() -> Option<bool> {
     Some(glass::aurora_enabled())
 }
 
-/// The Aurora backdrop toggle, icon variant, corner and wintools theme rows on Personalization (`Op::Aurora`, `Op::Look(7..=9)`).
+/// The Aurora backdrop toggle, icon variant, corner and wintools theme rows on Personalization (`Op::Aurora`, `Op::Look(7..=10)`).
 pub(super) fn personal_rows() -> Vec<Row> {
     fn row(label: &str, value: fn() -> String, id: u8) -> Row {
         Row::Cycle(label.into(), value, Op::Look(id))
     }
     vec![
+        row(t!("Акцентный цвет", "Accent color", ar: "لون التمييز", ja: "アクセント カラー", pt: "Cor de destaque", zh: "强调色", es: "Color de énfasis", de: "Akzentfarbe", fr: "Couleur d'accentuation", tr: "Vurgu rengi", tw: "強調色", ko: "강조색", uk: "Акцентний колір"), value::<10>, 10),
         Row::Hint(
             Box::new(Row::Switch(
                 t!("Фон «Аврора»", "Aurora background", ja: "オーロラ背景", pt: "Fundo Aurora", zh: "极光背景", cs: "Pozadí Aurora", es: "Fondo Aurora", de: "Aurora-Hintergrund", fr: "Arrière-plan Aurora", tr: "Aurora arka planı", tw: "極光背景", ko: "오로라 배경", uk: "Тло «Аврора»").into(),
@@ -105,6 +106,7 @@ pub(super) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
             t!("Как у панели", "Same as the bar", ar: "مثل الشريط", ja: "バーと同じ", pt: "Igual à barra", zh: "与任务栏相同", es: "Igual que la barra", de: "Wie die Leiste", fr: "Comme la barre", tr: "Çubukla aynı", tw: "與工作列相同", ko: "작업 표시줄과 동일", uk: "Як у панелі").into(),
             t!("Как у приложений Windows (светлая или тёмная)", "Like Windows apps (light or dark)", ar: "مثل تطبيقات Windows (فاتحة أو داكنة)", ja: "Windows のアプリ モードに合わせる (ライト / ダーク)", pt: "Como os aplicativos do Windows (claro ou escuro)", zh: "跟随 Windows 应用模式（浅色或深色）", es: "Como las aplicaciones de Windows (claro u oscuro)", de: "Wie Windows-Apps (hell oder dunkel)", fr: "Comme les applications Windows (clair ou sombre)", tr: "Windows uygulamaları gibi (açık veya koyu)", tw: "跟隨 Windows 應用程式模式（淺色或深色）", ko: "Windows 앱 모드에 맞춤(밝게 또는 어둡게)", uk: "Як у програм Windows (світла або темна)").into(),
         ], TOOLS_STYLES.iter().position(|&s| s == st::tools_style())),
+        10 => (st::accent_sources().map(String::from).into(), Some(st::accent_source())),
         _ => (vec![t!("Вместе с программами", "With the apps", ar: "مع التطبيقات", ja: "アプリと一緒", pt: "Com os aplicativos", zh: "与应用在一起", es: "Con las apps", de: "Bei den Apps", fr: "Avec les applications", tr: "Uygulamalarla", tw: "與應用程式一起", ko: "앱과 함께", uk: "Разом із програмами").into(), t!("В самом углу", "In the corner", ar: "في الزاوية", ja: "隅に配置", pt: "No canto", zh: "放在角落", es: "En la esquina", de: "In der Ecke", fr: "Dans le coin", tr: "Köşede", tw: "放在角落", ko: "모서리", uk: "У самому кутку").into()], Some(st::start_left() as usize)),
     }
 }
@@ -121,6 +123,8 @@ pub(super) fn choose(id: u8, i: usize) {
         7 => winrust_common::icons::try_set_variant(i as u8),
         8 => CORNERS.get(i).copied().map_or(Ok(()), st::try_set_corners),
         9 => TOOLS_STYLES.get(i).copied().map_or(Ok(()), st::try_set_tools_style),
+        10 if i == 2 => return unsafe { pick_swatch(GetForegroundWindow(), st::ACCENT) },
+        10 => st::try_set_custom_color(st::ACCENT, (i == 1).then_some(st::WINDOWS_ACCENT)),
         _ => return,
     };
     if res.is_err() {
@@ -147,7 +151,10 @@ pub(super) fn pick_style(x: i32, left: i32, right: i32, slot: u8) {
 
 /// A click on a colour circle: Windows' colour dialog, starting at the colour shown.
 pub(super) unsafe fn pick_color(hwnd: HWND, x: i32, left: i32, right: i32) {
-    let Some(i) = column(x, left, right, SWATCHES) else { return };
+    if let Some(i) = column(x, left, right, SWATCHES) { unsafe { pick_swatch(hwnd, i) } }
+}
+
+unsafe fn pick_swatch(hwnd: HWND, i: usize) {
     if !st::is_writable("colors.txt") {
         write_denied_note();
         return;

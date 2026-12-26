@@ -41,6 +41,9 @@ mod tests {
             return;
         }
         let set = |k: Opt, v| opt_vals()[k as usize].store(v, Relaxed);
+        std::fs::create_dir_all(std::env::var_os("APPDATA").unwrap()).unwrap(); // the test's own profile
+        set_power_shown(true); // off until chosen, the gear too
+        set(Opt::NoGear, 0);
         set(Opt::RecycleBin, 1);
         for e in EXTRA { set(e.1, 1); }
         set(Opt::NavigationIconPx, 24);
@@ -50,6 +53,9 @@ mod tests {
         let tray = [width(tray::main_icon_bounds(client, 48)), width(tray::overflow_icon_bounds(0, 1))];
         unsafe {
             use windows_sys::Win32::Graphics::Gdi::GetPixel;
+            let (mut tok, mut inp): (usize, GdiplusStartupInput) = (0, zeroed());
+            inp.GdiplusVersion = 1;
+            assert_eq!(GdiplusStartup(&mut tok, &inp, null_mut()), 0);
             let screen = GetDC(null_mut());
             let dc = CreateCompatibleDC(screen);
             let bitmap = CreateCompatibleBitmap(screen, 640, 56);

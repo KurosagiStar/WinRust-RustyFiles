@@ -1,6 +1,6 @@
 //! Built-in style palettes, custom colour overrides, and colour mixing helpers.
 use super::{ALL, Cached, Style, broadcast, data_file, mac_light, own, read_file, style, try_set_bar_opacity, windows_looks, write_file};
-use std::io;
+use std::{io, sync::atomic::{AtomicU64, Ordering::Relaxed}};
 
 /// Colours of one style, as COLORREF (0x00BBGGRR) like GDI wants them.
 #[derive(Clone, Copy)]
@@ -57,7 +57,8 @@ pub const BAD: u32 = rgb(255, 69, 58);
 
 pub fn pal() -> &'static Pal {
     let base = if style() == Style::Mac && mac_light() { &MAC_LIGHT } else { &PALS[ALL.iter().position(|&s| s == style()).unwrap_or(0)] };
-    let Some(o) = custom_colors() else { return base };
+    let Some(mut o) = custom_colors() else { return base };
+    if o[ACCENT] == WINDOWS_ACCENT { o[ACCENT] = windows_accent(style().light()); } // MAX without one: the style's own
     // one leaked copy per (style, overrides): a handful at most, and pal() has to hand out a reference
     static CACHE: std::sync::Mutex<Vec<(usize, [u32; 7], &'static Pal)>> = std::sync::Mutex::new(Vec::new());
     let key = base as *const Pal as usize;
@@ -95,6 +96,54 @@ pub const MAC_LIGHT: Pal = Pal { bg: rgb(236, 238, 242), line: rgb(204, 206, 212
 
 pub const COLOR_NAMES: [&str; 7] = ["bg", "line", "hover", "active", "accent", "text", "dim"];
 
+/// The accent's place in `COLOR_NAMES`.
+pub const ACCENT: usize = 4;
+/// Instead of a colour of the user's: the accent chosen in Windows (`accent=windows` in colors.txt).
+pub const WINDOWS_ACCENT: u32 = 0x0100_0000;
+
+/// Windows' accent for light looks and, in the high half, for dark ones; 0 = not read yet.
+static WIN_ACCENT: AtomicU64 = AtomicU64::new(0);
+
+/// The shades Windows 11 itself draws with, out of its eight (light 3..1, the accent, dark 1..3, a spare): dark 1 on light
+/// surfaces, light 2 on dark ones. Without them, the style's own accent.
+fn accent_shades(palette: &[u8]) -> [u32; 2] {
+    let shade = |i: usize| palette.get(i * 4..i * 4 + 3).map_or(u32::MAX, |c| rgb(c[0], c[1], c[2]));
+    [shade(4), shade(1)]
+}
+
+/// Reads Windows' accent again: whether the colours shown now changed with it.
+pub(super) fn refresh_accent() -> bool {
+    let all = crate::reg::values(r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent");
+    let [light, dark] = accent_shades(all.iter().find(|v| v.0 == "AccentPalette").map_or(&[], |v| &v.2));
+    let now = u64::from(light) | u64::from(dark) << 32;
+    WIN_ACCENT.swap(now, Relaxed) != now && custom_colors().is_some_and(|c| c[ACCENT] == WINDOWS_ACCENT)
+}
+
+fn windows_accent(light: bool) -> u32 {
+    if WIN_ACCENT.load(Relaxed) == 0 { refresh_accent(); }
+    let both = WIN_ACCENT.load(Relaxed);
+    if light { both as u32 } else { (both >> 32) as u32 }
+}
+
+/// Where the accent comes from: 0 the theme, 1 Windows, 2 a colour of the user's.
+pub fn accent_source() -> usize {
+    match custom_colors().map_or(u32::MAX, |c| c[ACCENT]) {
+        u32::MAX => 0,
+        WINDOWS_ACCENT => 1,
+        _ => 2,
+    }
+}
+
+/// `accent_source`'s values as the user sees them.
+pub fn accent_sources() -> [&'static str; 3] {
+    use crate::t;
+    [
+        t!("Как в теме", "The theme's", ar: "لون السمة", ja: "テーマの色", pt: "Do tema", zh: "主题颜色", es: "Del tema", de: "Vom Design", fr: "Du thème", tr: "Temanınki", tw: "佈景主題色彩", ko: "테마 색", uk: "Як у темі"),
+        t!("Как в Windows", "Windows' own", ar: "لون Windows", ja: "Windows の色", pt: "Do Windows", zh: "Windows 颜色", es: "De Windows", de: "Von Windows", fr: "De Windows", tr: "Windows'unki", tw: "Windows 色彩", ko: "Windows 색", uk: "Як у Windows"),
+        t!("Свой…", "Custom…", ar: "مخصص…", ja: "カスタム…", pt: "Personalizada…", zh: "自定义…", es: "Personalizado…", de: "Eigene…", fr: "Personnalisée…", tr: "Özel…", tw: "自訂…", ko: "사용자 지정…", uk: "Власний…"),
+    ]
+}
+
 static COLORS: Cached<[u32; 7]> = Cached::new("colors.txt", [u32::MAX; 7]); // COLORREF, u32::MAX = the style's own
 
 pub(super) fn read_colors() -> [u32; 7] {
@@ -106,6 +155,7 @@ pub(super) fn parse_colors(text: &str) -> [u32; 7] {
     let mut o = [u32::MAX; 7];
     for l in text.split(['\n', ';']) {
         if let Some((k, v)) = l.split_once('=') {
+            if k.trim() == COLOR_NAMES[ACCENT] && v.trim() == "windows" { o[ACCENT] = WINDOWS_ACCENT; }
             if let (Some(i), Ok(v)) = (COLOR_NAMES.iter().position(|n| *n == k.trim()), u32::from_str_radix(v.trim(), 16)) {
                 if v <= 0xFFFFFF { o[i] = rgb((v >> 16) as u8, (v >> 8) as u8, v as u8); }
             }
@@ -115,7 +165,10 @@ pub(super) fn parse_colors(text: &str) -> [u32; 7] {
 }
 
 pub(super) fn colors_text(c: &[u32; 7], sep: &str) -> String {
-    c.iter().enumerate().filter(|(_, v)| **v != u32::MAX).map(|(i, v)| format!("{}={:02X}{:02X}{:02X}{sep}", COLOR_NAMES[i], v & 255, (v >> 8) & 255, (v >> 16) & 255)).collect()
+    c.iter().enumerate().filter(|(_, v)| **v != u32::MAX).map(|(i, v)| match *v {
+        WINDOWS_ACCENT => format!("{}=windows{sep}", COLOR_NAMES[i]),
+        v => format!("{}={:02X}{:02X}{:02X}{sep}", COLOR_NAMES[i], v & 255, (v >> 8) & 255, (v >> 16) & 255),
+    }).collect()
 }
 
 /// The user's colours (one per `COLOR_NAMES`, u32::MAX = not set), None when none is set. Re-read once a second.
@@ -142,7 +195,7 @@ pub fn set_custom_color(i: usize, c: Option<u32>) {
 /// Back to the style's own colours and opacity.
 pub fn try_reset_custom() -> io::Result<()> {
     save_colors([u32::MAX; 7])?;
-    try_set_bar_opacity(100)
+    try_set_bar_opacity(super::fresh_opacity(super::bar_style()))
 }
 
 pub fn reset_custom() {
@@ -196,6 +249,18 @@ pub(super) fn invalidate_colors() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_accent_is_kept_in_the_file_and_takes_the_shade_for_the_look() {
+        let mut c = [u32::MAX; 7];
+        (c[0], c[ACCENT]) = (rgb(1, 2, 3), WINDOWS_ACCENT);
+        assert_eq!(colors_text(&c, ";"), "bg=010203;accent=windows;");
+        assert_eq!(parse_colors(&colors_text(&c, "\n")), c);
+        assert_eq!(parse_colors("bg=windows"), [u32::MAX; 7]);
+        let palette: Vec<u8> = (0..32).collect();
+        assert_eq!(accent_shades(&palette), [rgb(16, 17, 18), rgb(4, 5, 6)]);
+        assert_eq!(accent_shades(&[]), [u32::MAX; 2]);
+    }
 
     #[test]
     fn only_a_picked_accent_is_too_dark_for_dark_text() {

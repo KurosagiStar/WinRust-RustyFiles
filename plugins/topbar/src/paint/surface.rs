@@ -239,3 +239,14 @@ pub(crate) fn bar_compact_icon() -> i32 {
     if win7() { icon_px().min(sc(22)) } else { icon_px() }
 }
 
+/// Time over date as Windows 11 writes them: one size, one ink, along the right edge. The two old styles keep theirs.
+pub(crate) unsafe fn paint_clock(dc: HDC, cb: RECT, f_bold: HFONT, f_small: HFONT) {
+    let (tm, dt) = clock_texts();
+    let mid = (cb.top + cb.bottom) / 2;
+    let old = win7() || style() == i18n::style::Style::Win98;
+    let (r, side, ink) = if old { (cb, DT_CENTER, mix(pal().dim, pal().text, 0.35)) } else { (RECT { right: cb.right - sc(CLOCK_PAD), ..cb }, DT_RIGHT, pal().text) };
+    SelectObject(dc, if old { f_bold } else { f_small });
+    text(dc, &tm, RECT { bottom: if dt.is_empty() { cb.bottom } else { mid + sc(1) }, ..r }, pal().text, side);
+    SelectObject(dc, f_small);
+    text(dc, &dt, RECT { top: mid - sc(1), ..r }, ink, side);
+}
