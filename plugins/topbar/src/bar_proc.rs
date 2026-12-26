@@ -162,16 +162,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
         ALT_UP if wp == 2 => alt_close(SW.with_borrow(|(_, i)| *i)), ALT_UP => alt_done(wp == 1),
         VOLUME_READ => { take_volume(); repaint_if_changed(hwnd, false); }
         BRIGHTNESS_READ => popups::brightness_osd_read(hwnd, wp, lp),
-        TOAST => {
-            let fresh: Vec<notif::Note> = notif::FRESH.lock().unwrap().drain(..).collect();
-            if !fly::any_open() {
-                if let Some(n) = fresh.last() { island::note(&n.app, &n.text); }
-                let text = fresh.iter().map(|n| format!("{}\n{}", n.app, n.lines())).collect::<Vec<_>>().join("\n\n");
-                if !text.is_empty() && show_tip(text, tip_cx(&bar_layout(hwnd), CLOCK), false) {
-                    SetTimer(hwnd, 6, 6000, None);
-                }
-            }
-        }
+        TOAST => popups::toast::arrived(hwnd),
         SNIP if wp == 13 => say(hwnd, clip::color_notice(lp)),
         SNIP if wp == 8 => clip::pin::global(lp as usize),
         SNIP if wp == 9 => say(hwnd, t!("Нет изображения или текста", "No image or text in the clipboard", ar: "لا توجد صورة أو نص في الحافظة", ja: "クリップボードに画像もテキストもありません", pt: "Não há imagem nem texto na área de transferência", zh: "剪贴板中没有可贴出的图片或文字", cs: "Ve schránce není obrázek ani text", es: "No hay imágenes ni texto en el portapapeles", de: "Kein Bild oder Text in der Zwischenablage", fr: "Aucune image ni aucun texte dans le presse-papiers", tr: "Panoda görüntü veya metin yok", tw: "剪貼簿中沒有圖片或文字", ko: "클립보드에 이미지나 텍스트가 없습니다").into()),

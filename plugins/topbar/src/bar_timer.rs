@@ -50,6 +50,8 @@ pub(super) unsafe fn on_timer(hwnd: HWND, wp: WPARAM) {
             // the volume readout after a wheel turn, a screenshot's notice (which waits while the pointer is on it)
             if shot::notice_on() {
                 shot::notice_tick(hwnd); // the fade line ticks, the pointer's presence holds it, the end brings the next shot up
+            } else if popups::toast::on() {
+                popups::toast::tick(hwnd);
             } else {
                 let (mut pt, mut tr): (POINT, RECT) = (zeroed(), zeroed());
                 GetCursorPos(&mut pt);

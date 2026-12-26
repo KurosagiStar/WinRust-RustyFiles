@@ -56,7 +56,7 @@ Done in `topbar`: `notif/local.rs`, `status/bell.rs`, `fly/notes.rs`, `fly/draw/
 - `360px` wide. Notifications on top, then the month (it folds to its title), then reminders. The list takes the height it needs, as long as the rest fits on the screen, and scrolls.
 - Grouped by app: icon and name, then a card with time, title and up to two lines of text; the time's arrow shows all of it. `+ N` unfolds the older ones.
 - Screenshots taken by the bar are listed too, with the picture from the clipboard history (`hist/`) copied at that moment; so are the Snipping Tool's. Windows does not hand out the pictures of other toasts.
-- Not done: the pop-up over the bar is still a plain tip, now with title and text on lines of their own.
+- The pop-up (`popups/toast.rs`): 360 px wide, 12 px from the corner by the clock, up to three cards, newest first. Each has the app with its icon, the title (two lines), the text (three lines), the Snipping Tool's picture and a ×. It stays 6 s and longer under the pointer; a click goes to the app, or opens the notifications when the app has no window; × only closes the card, the notification stays in the list. The bar's own screenshots keep their notice with buttons.
 
 ### Start (`plugins/topbar/src/fly/draw/pages/start.rs`)
 Done in `topbar`; the Oxid and Windows 7 Starts keep their own layouts.

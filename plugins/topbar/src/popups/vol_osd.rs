@@ -30,6 +30,7 @@ pub(super) fn tip_ex_style_for_osd(ex: u32, osd: bool) -> u32 {
 
 pub(super) unsafe fn set_tip_transparent(tw: HWND, on: bool) {
     let ex = GetWindowLongW(tw, GWL_EXSTYLE) as u32;
+    super::toast::clear(); // every new use of the window comes through here
     let next = tip_ex_style_for_osd(ex, on);
     if next != ex {
         SetWindowLongW(tw, GWL_EXSTYLE, next as i32);

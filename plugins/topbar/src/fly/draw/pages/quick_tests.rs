@@ -1,6 +1,15 @@
 //! Pictures of the quick settings, without a window or a bar: `QUICK_BMP=dir cargo test -p topbar panel_picture -- --ignored`.
 use super::*;
 
+unsafe fn save(to: &std::path::Path, bits: *mut u32, w: i32, h: i32) {
+    unsafe { GdiFlush() };
+    let px = unsafe { std::slice::from_raw_parts(bits, (w * h) as usize) };
+    let mut out = Vec::from(*b"BM");
+    for v in [54 + 4 * (w * h) as u32, 0, 54, 40, w as u32, -h as u32, 1 | 32 << 16, 0, 0, 0, 0, 0, 0] { out.extend(v.to_le_bytes()); }
+    for p in px { out.extend((p | 0xFF00_0000).to_le_bytes()); }
+    std::fs::write(to, out).unwrap();
+}
+
 /// Draws the panel `k` as it is now into a file.
 unsafe fn shoot(to: &std::path::Path, k: Kind) {
     unsafe {
@@ -32,12 +41,7 @@ unsafe fn shoot(to: &std::path::Path, k: Kind) {
             }
             winrust_common::dwrite::flush_text_frame();
         }
-        GdiFlush();
-        let px = std::slice::from_raw_parts(bits, (pw * ph) as usize);
-        let mut out = Vec::from(*b"BM");
-        for v in [54 + 4 * (pw * ph) as u32, 0, 54, 40, pw as u32, -ph as u32, 1 | 32 << 16, 0, 0, 0, 0, 0, 0] { out.extend(v.to_le_bytes()); }
-        for p in px { out.extend((p | 0xFF00_0000).to_le_bytes()); }
-        std::fs::write(to, out).unwrap();
+        save(to, bits, pw, ph);
         SelectObject(dc, old);
         [small, glyph, semi, gs, txt, title].iter().for_each(|&f| { DeleteObject(f); });
         DeleteObject(bmp);
@@ -125,6 +129,7 @@ unsafe fn calendar(dir: &std::path::Path, name: &str) {
     crate::hist::pretend_picture();
     let shot_note = Note { id: 0xF000_0000, ..note(0, "Capturas de pantalla", "Captura realizada", "Captura 2026-12-26 101500.png", 0) };
     *LIST.lock().unwrap() = Some(vec![shot_note, note(9, "Correo", "Marta Ruiz", long, 600), note(8, "Correo", "Banco", "Tu extracto está listo", 4000), note(7, "Discord", "#general", "¿Jugamos hoy?", 90_000), note(6, "Correo", "Tienda", "Tu pedido ha salido", 200_000)]);
+    toasts(dir, name, &note, long);
     notes::reset();
     shot("cal");
     notes::act(Act::NoteMore(9));
@@ -167,4 +172,26 @@ unsafe fn start(dir: &std::path::Path, name: &str) {
     CONFIRM.set(-1);
     set(crate::Opt::NoStartAll, 0);
     lock_pins().items.clear();
+}
+
+/// The pop-up: one, and the Snipping Tool's with two others.
+unsafe fn toasts(dir: &std::path::Path, name: &str, note: &dyn Fn(u32, &str, &str, &str, i64) -> crate::notif::Note, long: &str) {
+    let snip = crate::notif::Note { aumid: "Microsoft.ScreenSketch".into(), ..note(3, "Herramienta Recortes", "Captura copiada al portapapeles", "Selecciona aquí para marcar y compartir la imagen", 0) };
+    let plain = crate::notif::Note { app: "Batería baja".into(), text: "Queda 20 %, conecta el cargador".into(), ..Default::default() };
+    for (page, notes, hot) in [("toast", vec![note(1, "Correo", "Marta Ruiz", long, 0)], None), ("toasts", vec![snip, plain, note(2, "Discord", "#general", "¿Jugamos hoy?", 0)], Some((2, true)))] {
+        unsafe {
+            crate::popups::toast::pretend(notes, hot, |w, h, paint| {
+                let scr = GetDC(null_mut());
+                let (bmp, bits) = crate::mac::dib(scr, w, h);
+                let dc = CreateCompatibleDC(scr);
+                ReleaseDC(null_mut(), scr);
+                let old = SelectObject(dc, bmp);
+                paint(dc, RECT { left: 0, top: 0, right: w, bottom: h });
+                save(&dir.join(format!("{page}-{name}.bmp")), bits, w, h);
+                SelectObject(dc, old);
+                DeleteObject(bmp);
+                DeleteDC(dc);
+            });
+        }
+    }
 }

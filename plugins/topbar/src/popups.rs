@@ -20,13 +20,13 @@ thread_local! {
     static FHOT: Cell<i32> = const { Cell::new(-1) };
 }
 
-
 mod bright_osd;
 mod fly_wnd;
 mod notice;
 mod notice_draw;
 mod overflow;
 mod tip_wnd;
+pub(crate) mod toast;
 mod vol_osd;
 
 use notice::thumb_drop;
@@ -144,7 +144,7 @@ pub(crate) fn tip_is_osd() -> bool {
 pub(crate) unsafe fn hide_tip_for_fullscreen(bar: HWND) {
     let is_osd = tip_is_osd();
     if should_hide_tip_on_fullscreen(is_osd, is_osd && osd_suppressed()) {
-        hide_tip(bar);
+        toast::clear(); hide_tip(bar);
     }
 }
 
@@ -275,8 +275,8 @@ pub(super) unsafe fn clipped(c: &RECT) -> bool {
 
 pub(super) unsafe fn hide_tip(bar: HWND) {
     KillTimer(bar, 2);
-    if shot::notice_on() {
-        return; // a screenshot's notice stays its time: the pointer may cross the dock on its way to it
+    if shot::notice_on() || toast::on() {
+        return; // a screenshot's notice and the notifications stay their time: the pointer may cross the dock on its way to it
     }
     KillTimer(bar, 6);
     TIP_OSD.set(None);

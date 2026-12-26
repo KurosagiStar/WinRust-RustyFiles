@@ -38,6 +38,16 @@ pub(crate) unsafe extern "system" fn tip_proc(hwnd: HWND, msg: u32, wp: WPARAM, 
             _ => {}
         }
     }
+    if toast::on() {
+        match msg {
+            WM_MOUSEACTIVATE => return MA_NOACTIVATE as isize,
+            WM_MOUSEMOVE | WM_LBUTTONUP => {
+                toast::mouse(hwnd, msg, lp);
+                return 0;
+            }
+            _ => {}
+        }
+    }
     if msg == WM_ERASEBKGND {
         return 1; // the paint below covers every pixel: an erase between the fade's frames would flash
     }
@@ -71,6 +81,8 @@ pub(crate) unsafe extern "system" fn tip_proc(hwnd: HWND, msg: u32, wp: WPARAM, 
         liquid::base(hwnd, bits, r.right, r.bottom, sc(9), liquid::Mat::Label, false);
         if shot::notice_on() {
             paint_notice_bar(dc, r);
+        } else if toast::on() {
+            toast::paint(dc, r);
         } else {
             let f = tip_font();
             let of = SelectObject(dc, f);
@@ -94,6 +106,8 @@ pub(crate) unsafe extern "system" fn tip_proc(hwnd: HWND, msg: u32, wp: WPARAM, 
     let old = SelectObject(mdc, bmp);
     if shot::notice_on() {
         paint_notice_bar(mdc, r);
+    } else if toast::on() {
+        toast::paint(mdc, r);
     } else {
         fill(mdc, r, pal().line, sc(8));
         fill(mdc, RECT { left: 1, top: 1, right: r.right - 1, bottom: r.bottom - 1 }, pal().bg, sc(8));

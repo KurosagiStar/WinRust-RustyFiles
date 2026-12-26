@@ -19,13 +19,6 @@ pub struct Note {
     pub file: String, // of the bar's own ones: what a click opens
 }
 
-impl Note {
-    /// For the pop-up: the title over the text.
-    pub fn lines(&self) -> String {
-        if self.title.is_empty() { self.text.clone() } else { format!("{}\n{}", self.title, self.body).trim_end().to_string() }
-    }
-}
-
 /// How many come up at once.
 pub const ROWS: usize = 3;
 
@@ -239,6 +232,7 @@ pub fn poll(pop: bool) {
         if let Some(new) = new {
             let new: Vec<Note> = new.into_iter().filter(|n| !local::is(n.id)).collect(); // the bar said those itself
             if pop && !new.is_empty() && welcome() {
+                local::load_icons();
                 FRESH.lock().unwrap().extend(new.into_iter().take(ROWS));
                 unsafe { windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(super::BAR.load(Relaxed) as _, super::TOAST, 0, 0) };
             }
