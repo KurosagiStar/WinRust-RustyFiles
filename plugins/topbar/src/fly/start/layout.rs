@@ -16,7 +16,7 @@ pub(in crate::fly) fn show_start_search() -> bool {
     search_visible(opt(Opt::NoStartSearch) != 0, QUERY.with_borrow(|s| s.is_empty()), ime::composing())
 }
 
-pub(in crate::fly) fn start_top() -> i32 { if show_start_search() { 66 } else { 14 } }
+pub(in crate::fly) fn start_top() -> i32 { if show_start_search() { if crate::mac() { 66 } else { 64 } } else if crate::mac() { 14 } else { 0 } }
 
 pub(in crate::fly) fn store_on() -> bool {
     if crate::mac() { i18n::style::glass_cfg().store } else { false }
@@ -29,7 +29,7 @@ fn fav_full() -> i32 { if fav_show() { FAV_H + FAV_ROW * (fav_rows() - 1) } else
 // The macOS style's Start: narrower, rows a little lower, the list led by the recent apps under a caption, and a
 // column of places and tools at its right while nothing is typed.
 /// Start's width in logical px.
-pub(in crate::fly) fn start_w() -> i32 { if crate::start_win7() { win7::WIN7_W } else if crate::mac() { 500 } else { 600 } }
+pub(in crate::fly) fn start_w() -> i32 { if crate::start_win7() { win7::WIN7_W } else if crate::mac() { 500 } else { unsafe { ((GetSystemMetrics(SM_CXSCREEN) as f32 / SCALE.get()) as i32 - 16).clamp(400, 832) } } } // shortcut: the primary screen's width, use the panel's own monitor if a small second one cuts it
 /// One row of the list.
 pub(super) fn row_h() -> i32 { if crate::mac() { 36 } else { 40 } }
 /// Start's height below its app list.
@@ -86,9 +86,9 @@ pub(in crate::fly) fn foot_rects(w: i32, h: i32) -> Vec<(RECT, Act)> {
     if asks_power() { return v; }
     let mut acts: Vec<Act> = i18n::style::start_links(start_places_mask()).into_iter().take(PLACES_MAX as usize).map(|i| Act::Link(i as u8)).collect();
     if opt(Opt::NoStore) == 0 { acts.push(Act::Store); }
-    let left = w - 16 - 44 * (acts.len() + v.len()) as i32;
-    v.extend(acts.into_iter().enumerate().map(|(i, a)| (r(left + 44 * i as i32, h - 52, left + 44 * i as i32 + 40, h - 12), a)));
-    v.push((r(16, h - 52, (left - 8).min(16 + 220), h - 12), Act::Settings("ms-settings:yourinfo")));
+    let left = w - 52 - 40 * (acts.len() + v.len()) as i32;
+    v.extend(acts.into_iter().enumerate().map(|(i, a)| (r(left + 40 * i as i32, h - 52, left + 40 * i as i32 + 40, h - 12), a)));
+    v.push((r(56, h - 52, (left - 8).min(56 + 240), h - 12), Act::Settings("ms-settings:yourinfo")));
     v
 }
 
@@ -98,9 +98,12 @@ pub(in crate::fly) fn foot_menu(w: i32, h: i32) -> Option<(RECT, Vec<(RECT, Act)
     let mut pw = power_order();
     pw.truncate(((h - START_FOOT - 20) / 40).max(0) as usize); // a short screen
     let top = h - START_FOOT - 8 - 40 * pw.len() as i32;
-    let rows = pw.iter().enumerate().map(|(i, &p)| (r(w - 232, top + 40 * i as i32, w - 20, top + 40 * (i as i32 + 1)), Act::Power(p))).collect();
-    Some((r(w - 236, top - 4, w - 16, h - START_FOOT - 4), rows))
+    let rows = pw.iter().enumerate().map(|(i, &p)| (r(w - 268, top + 40 * i as i32, w - 56, top + 40 * (i as i32 + 1)), Act::Power(p))).collect();
+    Some((r(w - 272, top - 4, w - 52, h - START_FOOT - 4), rows))
 }
+
+/// The on-screen keyboard's button, inside the search field at its right end.
+pub(in crate::fly) fn search_kb_rect(w: i32) -> RECT { if crate::mac() { r(w - 58, 24, w - 26, 52) } else { r(w - 70, 18, w - 38, 46) } }
 
 /// Opens a link of the column.
 pub(in crate::fly) unsafe fn link_go(i: usize) {
@@ -187,7 +190,7 @@ pub(in crate::fly) fn start_h() -> i32 {
         let top = 66 + (if store_on() { 62 } else { 0 }) + fav_full();
         return room.min(top + CAP_H + MAC_ROWS * row_h() + foot()).max(top + CAP_H + row_h() * 3 + foot());
     }
-    room.min(640 + fav_h()).max(list_y() + 40 * 3 + START_FOOT)
+    room.min(864).max(list_y() + 40 * 3 + START_FOOT)
 }
 
 /// App rows that fit in Start; in the grid, the tiles that fit.

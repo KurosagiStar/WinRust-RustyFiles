@@ -35,11 +35,11 @@ fn letter_bucket(name: &str) -> String {
     }
 }
 
-// Keep the six columns aligned with Pinned and the optional All grid, even for one shortcut.
+// Keep the columns aligned with Pinned and the optional All grid, even for one shortcut.
 fn recent_column(w: i32, idx: usize) -> (i32, i32) {
-    let pad = (w / 4).clamp(0, 12);
+    let pad = (w / 4).clamp(0, GRID_X);
     let span = (w - 2 * pad).max(0);
-    let edge = |i| pad + span * i as i32 / GRID_COLS as i32;
+    let edge = |i| pad + span * i as i32 / PIN_COLS as i32;
     (edge(idx), edge(idx + 1))
 }
 
@@ -57,7 +57,7 @@ pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
     let horizontal_recent = crate::start_recent_layout() == crate::StartRecentLayout::Horizontal;
     let app_count = f.len();
     let mut nodes = Vec::with_capacity(pin_count + app_count + 32);
-    let mut y = 0;
+    let mut y = if query_empty { 0 } else { 8 };
 
     if query_empty && pin_count > 0 {
         nodes.push(StartNode::SectionHeader {
@@ -76,21 +76,20 @@ pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
                 ko: "고정됨", uk: "Закріплені"
             ),
             top: y,
-            bottom: y + START_HEADER_H,
         });
         y += START_HEADER_H;
-        let cw = (w - 24) / GRID_COLS as i32;
+        let cw = (w - 2 * GRID_X) / PIN_COLS as i32;
         for idx in 0..pin_count {
-            let (c, row) = ((idx % GRID_COLS) as i32, (idx / GRID_COLS) as i32);
+            let (c, row) = ((idx % PIN_COLS) as i32, (idx / PIN_COLS) as i32);
             nodes.push(StartNode::PinTile {
                 idx,
-                left: 12 + c * cw,
+                left: GRID_X + c * cw,
                 top: y + row * PIN_H,
-                right: 12 + (c + 1) * cw,
+                right: GRID_X + (c + 1) * cw,
                 bottom: y + (row + 1) * PIN_H,
             });
         }
-        let pin_rows = pin_count.div_ceil(GRID_COLS) as i32;
+        let pin_rows = pin_count.div_ceil(PIN_COLS) as i32;
         y += pin_rows * PIN_H;
         y += SECTION_GAP;
     }
@@ -99,7 +98,6 @@ pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
         nodes.push(StartNode::SectionHeader {
             text: t!("Недавние", "Recent", ar: "الأخيرة", zh: "最近使用", es: "Recientes", tw: "最近使用", uk: "Нещодавні", fr: "Récentes", de: "Zuletzt verwendet", tr: "Son kullanılanlar"),
             top: y,
-            bottom: y + START_HEADER_H,
         });
         y += START_HEADER_H;
         for idx in 0..recent_count {
@@ -107,7 +105,7 @@ pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
                 let (left, right) = recent_column(w, idx);
                 (left, right, RECENT_H)
             } else {
-                (12, w - 12, LIST_H)
+                (ROW_X, w - ROW_X, LIST_H)
             };
             nodes.push(StartNode::AppRow { idx, left, top: y, right, bottom: y + height, tile: horizontal_recent });
             if !horizontal_recent {
@@ -137,33 +135,33 @@ pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
                 ko: "모두", uk: "Усі"
             ),
             top: y,
-            bottom: y + START_HEADER_H,
         });
         y += START_HEADER_H;
     }
 
     if grid_all {
-        let cw = (w - 24) / GRID_COLS as i32;
+        let cw = (w - 2 * GRID_X) / PIN_COLS as i32;
         for idx in recent_count..app_count {
             let i = idx - recent_count;
-            let (c, row) = ((i % GRID_COLS) as i32, (i / GRID_COLS) as i32);
+            let (c, row) = ((i % PIN_COLS) as i32, (i / PIN_COLS) as i32);
             nodes.push(StartNode::AppRow {
                 idx,
-                left: 12 + c * cw,
+                left: GRID_X + c * cw,
                 top: y + row * GRID_H,
-                right: 12 + (c + 1) * cw,
+                right: GRID_X + (c + 1) * cw,
                 bottom: y + (row + 1) * GRID_H,
                 tile: true,
             });
         }
-        y += (app_count - recent_count).div_ceil(GRID_COLS) as i32 * GRID_H;
+        y += (app_count - recent_count).div_ceil(PIN_COLS) as i32 * GRID_H;
     } else if query_empty {
         let apps = lock_apps();
         let open_folder = lock_open_group().clone();
         let indent = folder_indent();
         let mut last_bucket: Option<String> = None;
+        y -= 8; // the first letter stands closer to the heading
         for (idx, &ai) in f.iter().enumerate().skip(recent_count) {
-            let mut left = 12;
+            let mut left = ROW_X;
             if let Some(app) = apps.get(ai) {
                 if is_open_folder_child(app, &open_folder) {
                     left += indent;
@@ -176,12 +174,12 @@ pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
                     }
                 }
             }
-            nodes.push(StartNode::AppRow { idx, left, top: y, right: w - 12, bottom: y + LIST_H, tile: false });
+            nodes.push(StartNode::AppRow { idx, left, top: y, right: w - ROW_X, bottom: y + LIST_H, tile: false });
             y += LIST_H;
         }
     } else {
         for idx in 0..app_count {
-            nodes.push(StartNode::AppRow { idx, left: 12, top: y, right: w - 12, bottom: y + LIST_H, tile: false });
+            nodes.push(StartNode::AppRow { idx, left: ROW_X, top: y, right: w - ROW_X, bottom: y + LIST_H, tile: false });
             y += LIST_H;
         }
     }
@@ -202,8 +200,17 @@ pub(in crate::fly) fn clip_to_vp(rc: RECT) -> Option<RECT> {
 
 /// The pencil, at the right of the first heading: gone while a search is typed or that heading is scrolled away.
 pub(in crate::fly) fn edit_rect(w: i32) -> Option<RECT> {
-    let rc = start_node_rect(w - 52, 1, w - 20, START_HEADER_H - 1, SCROLL_Y.get());
+    let rc = start_node_rect(w - 56, 23, w - 24, 55, SCROLL_Y.get());
     (QUERY.with_borrow(|q| q.is_empty()) && rc.top >= sc(list_y())).then_some(rc)
+}
+
+/// The list or grid switch, at the right of the "All" heading.
+pub(in crate::fly) fn view_rect(layout: &StartLayout, w: i32) -> Option<RECT> {
+    if layout.app_count <= layout.recent_count || QUERY.with_borrow(|q| !q.is_empty()) { return None; }
+    layout.nodes.iter().rev().find_map(|n| match n {
+        StartNode::SectionHeader { top, .. } => clip_to_vp(start_node_rect(w - 252, top + 23, w - 58, top + 55, SCROLL_Y.get())),
+        _ => None,
+    })
 }
 
 pub(super) fn pin_tile_rect(w: i32, idx: usize) -> Option<RECT> {
@@ -234,12 +241,12 @@ mod recent_tiles_tests {
     use super::*;
 
     #[test]
-    fn six_columns_fill_one_row_without_overflow_at_normal_and_narrow_widths() {
-        for w in [600, 320, 185, 80] {
-            let cols = (0..GRID_COLS).map(|i| recent_column(w, i)).collect::<Vec<_>>();
+    fn columns_fill_one_row_without_overflow_at_normal_and_narrow_widths() {
+        for w in [832, 600, 320, 185, 80] {
+            let cols = (0..PIN_COLS).map(|i| recent_column(w, i)).collect::<Vec<_>>();
             assert!(cols.iter().all(|&(left, right)| 0 <= left && left < right && right <= w));
             assert!(cols.windows(2).all(|a| a[0].1 == a[1].0));
-            assert_eq!(cols[0].0, w - cols[GRID_COLS - 1].1);
+            assert_eq!(cols[0].0, w - cols[PIN_COLS - 1].1);
         }
         const { assert!(RECENT_H < 2 * LIST_H) };
     }

@@ -107,15 +107,27 @@ pub(super) unsafe fn draw_drag_ghost(dc: HDC, d: PinDrag, pin_items: &[crate::st
     draw_pin_tile(dc, ghost, &item, apps, card, f_small, f_txt);
 }
 
+/// Windows 11's darker strips behind the search field and the foot.
+fn band_bg() -> u32 { mix(pal().bg, 0, if style().light() { 0.03 } else { 0.2 }) }
+
+/// One of them: `whole` reaches past `part`, so that only the panel's own corners are round.
+pub(super) unsafe fn band(dc: HDC, part: RECT, whole: RECT) {
+    let saved = SaveDC(dc);
+    IntersectClipRect(dc, part.left, part.top, part.right, part.bottom);
+    fill(dc, whole, band_bg(), sc(16));
+    RestoreDC(dc, saved);
+}
+
 pub(super) unsafe fn draw_start_footer(dc: HDC, w: i32, h: i32, f_glyph: HFONT, f_small: HFONT, f_txt: HFONT, over: Option<Act>) {
+    band(dc, r(1, h - START_FOOT, w - 1, h - 1), r(1, h - START_FOOT - 16, w - 1, h - 1));
     let note = NOTE.with_borrow(|n| n.clone());
     let hint = foot_hint(over, CONFIRM.get(), &note);
-    let mut room = r(24, h - 52, w - 274, h - 12); // beside the question's two buttons
+    let mut room = r(64, h - 52, w - 310, h - 12); // beside the question's two buttons
     for (rc, a) in foot_rects(w, h) {
         let key = rc.top * 4096 + rc.left + 1_000_000;
         match a {
             Act::PowerMenu | Act::Store | Act::Link(_) => {
-                glow(dc, key, over == Some(a), rc, pal().bg, pal().hover, sc(8));
+                glow(dc, key, over == Some(a), rc, band_bg(), pal().hover, sc(8));
                 SelectObject(dc, f_glyph);
                 let glyph = match a { Act::Link(i) => i18n::style::START_LINKS[i as usize].0, Act::Store => "\u{E719}", _ => "\u{E7E8}" };
                 text(dc, glyph, rc, pal().text, DT_CENTER);
@@ -124,27 +136,27 @@ pub(super) unsafe fn draw_start_footer(dc: HDC, w: i32, h: i32, f_glyph: HFONT, 
             Act::Settings(_) => {
                 room = RECT { left: rc.left + sc(8), ..rc };
                 if hint.is_empty() {
-                    glow(dc, key, over == Some(a), rc, pal().bg, pal().hover, sc(8));
-                    let (ax, ay, d) = (rc.left + sc(8), rc.top + sc(6), sc(28));
+                    glow(dc, key, over == Some(a), rc, band_bg(), pal().hover, sc(8));
+                    let (ax, ay, d) = (rc.left + sc(8), rc.top + sc(4), sc(32));
                     if !crate::mac::draw_avatar(dc, ax as f32, ay as f32, d as f32) {
-                        fill(dc, RECT { left: ax, top: ay, right: ax + d, bottom: ay + d }, mix(pal().bg, pal().text, 0.12), d);
+                        fill(dc, RECT { left: ax, top: ay, right: ax + d, bottom: ay + d }, mix(band_bg(), pal().text, 0.12), d);
                         SelectObject(dc, f_glyph);
                         text(dc, "\u{E77B}", RECT { left: ax, top: ay, right: ax + d, bottom: ay + d }, pal().dim, DT_CENTER);
                     }
                     SelectObject(dc, f_txt);
-                    text(dc, &crate::mac::user_name(), RECT { left: ax + d + sc(10), right: rc.right - sc(8), ..rc }, pal().text, DT_LEFT | DT_END_ELLIPSIS);
+                    text(dc, &crate::mac::user_name(), RECT { left: ax + d + sc(12), right: rc.right - sc(8), ..rc }, pal().text, DT_LEFT | DT_END_ELLIPSIS);
                 }
             }
             // the question after a power button: the red button does it (red even at rest), the other leaves it
             Act::PowerGo(p) => {
-                let rest = mix(pal().bg, BAD, 0.45);
+                let rest = mix(band_bg(), BAD, 0.45);
                 fill(dc, rc, rest, sc(8));
                 glow(dc, key, over == Some(a), rc, rest, BAD, sc(8));
                 SelectObject(dc, f_small);
                 text(dc, crate::power_verb(p), rc, pal().text, DT_CENTER);
             }
             Act::PowerNo => {
-                let rest = mix(pal().bg, pal().hover, 0.6);
+                let rest = mix(band_bg(), pal().hover, 0.6);
                 fill(dc, rc, rest, sc(8));
                 glow(dc, key, over == Some(a), rc, rest, pal().hover, sc(8));
                 SelectObject(dc, f_small);

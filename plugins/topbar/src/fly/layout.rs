@@ -216,6 +216,7 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
                         StartNode::SectionHeader { .. } | StartNode::LetterHeader { .. } => {}
                     }
                 }
+                nodes_v.extend(view_rect(&layout, w).map(|rc| (rc, Act::StartView)));
                 nodes_v
             };
             v.extend(start_bar::strip().map(|rc| (rc, Act::StartScroll))); // over the rows, under an open card or menu
@@ -231,7 +232,7 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
                     v.extend(links().into_iter().enumerate().map(|(j, i)| (r(w - SIDE_W, top + LINK_H * j as i32, w - 12, top + LINK_H * (j as i32 + 1)), Act::Link(i as u8))));
                 }
                 if crate::mac() { v.extend(power_rects(w, h)); } else { v.extend(foot_rects(w, h)); v.extend(edit_rect(w).map(|rc| (rc, Act::StartEdit))); }
-                if show_start_search() { v.push((r(w - 58, 24, w - 26, 52), Act::Keyboard)); } // inside the search field, at its right end
+                if show_start_search() { v.push((search_kb_rect(w), Act::Keyboard)); }
                 if fav_on() {
                     let tw = (w - 32) / FAV_N as i32;
                     v.extend(favorites().into_iter().enumerate().map(|(j, ai)| {

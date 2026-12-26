@@ -1,7 +1,7 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 
 use super::*;
-use super::start_tiles::{TILE_ICON, TILE_ICON_Y, tile_name, lerp_rect, subtle_hover, accent_argb, draw_stack_on_outline, draw_pin_tile, draw_drag_ghost, draw_power_menu, draw_start_footer};
+use super::start_tiles::{band, TILE_ICON, TILE_ICON_Y, tile_name, lerp_rect, subtle_hover, accent_argb, draw_stack_on_outline, draw_pin_tile, draw_drag_ghost, draw_power_menu, draw_start_footer};
 
 #[allow(clippy::too_many_arguments)]
 pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32, f_txt: HFONT, f_small: HFONT, f_glyph: HFONT, f_semi: HFONT, f_title: HFONT, f_label: HFONT) {
@@ -13,16 +13,16 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
     let q = QUERY.with_borrow(|q| q.clone());
 
     if show_start_search() && RectVisible(dc, &r(0, 0, w, start_top())) != 0 {
-        // Search bar
-        surface(dc, r(20, 20, w - 20, 56), card, sc(36));
+        band(dc, r(1, 1, w - 1, start_top()), r(1, 1, w - 1, start_top() + 16));
+        surface(dc, r(32, 16, w - 32, 48), card, sc(32));
         SelectObject(dc, f_glyph);
-        text(dc, "\u{E721}", r(28, 20, 56, 56), pal().dim, DT_CENTER);
+        text(dc, "\u{E721}", r(40, 16, 72, 48), pal().dim, DT_CENTER);
         SelectObject(dc, f_txt);
-        let field = r(64, 20, w - 64, 56);
+        let field = r(76, 16, w - 76, 48);
         if !ime::paint(dc, &q, field) {
             text(dc, t!("Введите для поиска", "Type to search apps", ja: "アプリを検索", pt: "Digite para pesquisar apps", zh: "输入以搜索应用", es: "Escribe para buscar aplicaciones", de: "Zum Suchen nach Apps tippen", fr: "Saisissez du texte pour rechercher des applications", tr: "Uygulama aramak için yazın", tw: "輸入以搜尋應用程式", uk: "Введіть для пошуку програм", ar: "اكتب للبحث في التطبيقات"), field, pal().dim, DT_LEFT);
         }
-        let (kr, ka) = (r(w - 58, 24, w - 26, 52), Act::Keyboard);
+        let (kr, ka) = (search_kb_rect(w), Act::Keyboard);
         g(ka, kr, card, mix(card, pal().text, 0.1), sc(14));
         SelectObject(dc, f_glyph);
         text(dc, "\u{E765}", kr, if hot(ka) { pal().text } else { pal().dim }, DT_CENTER);
@@ -56,8 +56,8 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
     let now = std::time::Instant::now();
     for node in &layout.nodes {
         match node {
-            StartNode::SectionHeader { text: heading, top, bottom } => {
-                let rc = start_node_rect(24, *top + 2, w - 24, *bottom - 6, sy);
+            StartNode::SectionHeader { text: heading, top, .. } => {
+                let rc = start_node_rect(64, *top + 23, w - 252, *top + 55, sy);
                 if RectVisible(dc, &rc) != 0 {
                     SelectObject(dc, f_semi);
                     text(dc, heading, rc, pal().text, DT_LEFT);
@@ -65,7 +65,7 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
                 }
             }
             StartNode::LetterHeader { label, top, bottom } => {
-                let rc = start_node_rect(24, *top, w - 24, *bottom, sy);
+                let rc = start_node_rect(64, *top + 4, w - 64, *bottom, sy);
                 if RectVisible(dc, &rc) != 0 {
                     SelectObject(dc, f_label);
                     text(dc, label, rc, pal().text, DT_LEFT);
@@ -141,13 +141,14 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
                     SelectObject(dc, f_txt);
                     continue;
                 }
-                text(dc, &app.name, RECT { left: rc.left + sc(52), top: rc.top, right: rc.right - sc(110), bottom: rc.bottom }, pal().text, DT_LEFT);
+                text(dc, &app.name, RECT { left: rc.left + sc(57), top: rc.top, right: rc.right - sc(if q.is_empty() { 48 } else { 110 }), bottom: rc.bottom }, pal().text, DT_LEFT);
                 if let Some(folder) = folder {
                     SelectObject(dc, f_glyph);
                     text(dc, if folder == lock_open_group().as_str() { "\u{E70E}" } else { "\u{E70D}" }, RECT { left: rc.right - sc(44), right: rc.right - sc(10), ..rc }, pal().dim, DT_CENTER);
                     SelectObject(dc, f_txt);
                     continue;
                 }
+                if q.is_empty() { continue; }
                 SelectObject(dc, f_small);
                 let kind = if sel && !q.is_empty() { "Enter ↵" } else if app.is_store { t!("Приложение", "App", ar: "تطبيق", ja: "アプリ", pt: "App", zh: "应用", es: "Aplicación", fr: "Application", tr: "Uygulama", tw: "應用程式", uk: "Програма") } else { "" };
                 text(dc, kind, RECT { left: rc.right - sc(110), top: rc.top, right: rc.right - sc(14), bottom: rc.bottom }, pal().dim, DT_RIGHT);
@@ -156,6 +157,14 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
         }
     }
 
+    if let Some(rc) = view_rect(&layout, w) {
+        let ink = if hot(Act::StartView) { pal().accent } else { pal().text };
+        let name = if layout.all_grid { t!("Вид: сетка", "View: Grid", es: "Visualización: Cuadrícula", pt: "Exibição: Grade", de: "Ansicht: Raster", fr: "Affichage : Grille", zh: "视图：网格", ja: "表示: グリッド") } else { t!("Вид: список", "View: List", es: "Visualización: Lista", pt: "Exibição: Lista", de: "Ansicht: Liste", fr: "Affichage : Liste", zh: "视图：列表", ja: "表示: リスト") };
+        text(dc, name, RECT { right: rc.right - sc(24), ..rc }, ink, DT_RIGHT);
+        SelectObject(dc, f_glyph);
+        text(dc, "\u{E70D}", RECT { left: rc.right - sc(22), ..rc }, ink, DT_CENTER);
+        SelectObject(dc, f_txt);
+    }
     if let Some(rc) = edit_rect(w).filter(|_| !layout.nodes.is_empty()) {
         glow(dc, 5_000_000, hot(Act::StartEdit), rc, pal().bg, hov, sc(6));
         SelectObject(dc, f_glyph);

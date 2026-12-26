@@ -67,15 +67,15 @@ pub(in crate::fly) fn move_start_sel(w: i32, wp: usize) -> bool {
         match wp as u16 {
             VK_LEFT => cur.saturating_sub(1),
             VK_RIGHT => (cur + 1).min(total - 1),
-            VK_UP => cur.saturating_sub(GRID_COLS),
+            VK_UP => cur.saturating_sub(PIN_COLS),
             VK_DOWN => {
-                if cur + GRID_COLS < layout.pin_count {
-                    cur + GRID_COLS
-                } else if cur / GRID_COLS < (layout.pin_count - 1) / GRID_COLS {
+                if cur + PIN_COLS < layout.pin_count {
+                    cur + PIN_COLS
+                } else if cur / PIN_COLS < (layout.pin_count - 1) / PIN_COLS {
                     layout.pin_count - 1
                 } else if layout.app_count > 0 {
                     if layout.all_grid {
-                        layout.pin_count + (cur % GRID_COLS).min(layout.app_count - 1)
+                        layout.pin_count + (cur % PIN_COLS).min(layout.app_count - 1)
                     } else {
                         layout.pin_count
                     }
@@ -91,12 +91,12 @@ pub(in crate::fly) fn move_start_sel(w: i32, wp: usize) -> bool {
             match wp as u16 {
                 VK_LEFT => cur.saturating_sub(1),
                 VK_RIGHT => (cur + 1).min(total - 1),
-                VK_DOWN => (cur + GRID_COLS).min(total - 1),
+                VK_DOWN => (cur + PIN_COLS).min(total - 1),
                 VK_UP => {
-                    if ai >= GRID_COLS {
-                        cur - GRID_COLS
+                    if ai >= PIN_COLS {
+                        cur - PIN_COLS
                     } else if layout.pin_count > 0 {
-                        let last_row_start = ((layout.pin_count - 1) / GRID_COLS) * GRID_COLS;
+                        let last_row_start = ((layout.pin_count - 1) / PIN_COLS) * PIN_COLS;
                         (last_row_start + ai).min(layout.pin_count - 1)
                     } else {
                         0

@@ -64,11 +64,12 @@ Done in `topbar`: `notif/local.rs`, `status/bell.rs`, `fly/notes.rs`, `fly/draw/
 ### Start (`plugins/topbar/src/fly/draw/pages/start.rs`)
 Done in `topbar`; the Oxid and Windows 7 Starts keep their own layouts.
 - **Button:** Windows 11's four panes in their own blue, whatever the accent (`paint/logo.rs`).
-- `600px` wide; search field, pinned (6 columns of 96 x 84 tiles as in Windows 11: 32 px icon 12 px down, two-line name from 48 px, groups open over the page), recent, all apps, in one scroll.
+- Measured on Windows 11's own Start: `832 x 864`, 64 px darker strips behind the search field and the foot, tiles 32 px and headings and list icons 64 px from the edge; pinned (8 columns of 96 x 84 tiles as in Windows 11: 32 px icon 12 px down, two-line name from 48 px, groups open over the page), recent, all apps, in one scroll.
 - **Foot** (`foot_rects`): user, up to six places from `START_LINKS` (`topbar-start-places.txt`), the mod store, one power button. Its menu, drawn in the panel, asks before restart, shut down and sign out; a right click has "Restart to…".
 - **Customise:** the pencil beside the first heading opens the bar settings at Start's section: recent, all apps (`topbar-no-start-all.txt`), list or grid, places, power entries. A recent app's menu takes it off the list.
 - `%APPDATA%\topbar-start.txt` keeps its format.
-- Not done: putting the places in another order; recent apps are off until switched on, as before.
+- "All" has a list or grid switch at its right.
+- Not done: "Show less" beside Pinned; putting the places in another order; recent apps are off until switched on, as before.
 
 ## 4. Repo Rules & Verification
 

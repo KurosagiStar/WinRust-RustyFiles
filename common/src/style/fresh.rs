@@ -19,6 +19,8 @@ pub fn fresh_option(file: &str) -> u32 {
         "topbar-start-first.txt" | "topbar-no-gear.txt" | "topbar-no-power.txt" => 1,
         "topbar-own-monitor.txt" => own_monitor(windows_app_bars()),
         "topbar-second-no-pins.txt" => (windows_app_bars() != 0) as u32, // Windows keeps its pins on the main bar then
+        "topbar-start-places.txt" => 6, // what differs from Downloads, Documents and Settings: only Settings stays
+        "topbar-no-store.txt" => 1,
         _ => 0,
     }
 }
