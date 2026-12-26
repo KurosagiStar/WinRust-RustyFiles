@@ -12,6 +12,8 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `app_icon.rs` | The app-icon size rule, kept free of Windows calls so it can be tested on any host. |
 | `appmenu/` | the right click menu of a button and moving the bar between monitors. |
 | `apps/` | programs, shortcuts, package ids and their icons. |
+| `power/extra.rs` | the optional buttons beside Start: Show desktop, clipboard history, Windows Settings. |
+| `settings/rows_lead.rs` | the settings rows of the optional buttons beside Start. |
 | `bar_click.rs` | primary bar click dispatch. |
 | `bar_input.rs` | mouse, wheel, button drag, and capture handlers for the main bar window. |
 | `bar_proc.rs` | main bar window procedure (`wndproc`). |

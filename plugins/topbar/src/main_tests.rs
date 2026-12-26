@@ -533,6 +533,15 @@ mod bar_tests {
     }
 
     #[test]
+    fn optional_buttons_stand_after_the_others_in_a_fixed_order() {
+        // the options are shared by the whole test process: look only at the order, whatever is switched on
+        let row = crate::EXTRA.map(|e| e.0);
+        assert_eq!(row, [crate::DESK_B, crate::CLIP_B, crate::CONF_B]);
+        assert!(row.iter().all(|&k| crate::extra_glyph(k).is_some() && !crate::extra_name(k).is_empty()));
+        assert!(crate::extra_glyph(crate::TASKVIEW).is_none());
+    }
+
+    #[test]
     fn slots_follow_the_hidden_buttons_and_start() {
         use crate::{SEARCH, TASKVIEW, slot_key};
         let row = |lead: &[i32], first, corner| (0..4).map(|i| slot_key(i, lead, first, corner)).collect::<Vec<_>>();

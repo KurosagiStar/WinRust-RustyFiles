@@ -29,7 +29,7 @@ The current `topbar` Quick Settings flyout and Taskbar look dated (heavy blue ou
 - **App buttons:** centered `40x40px` hitboxes, `4px` corner radius, hover wash `rgba(255,255,255,0.08)`.
 - **Indicators:** `3px` tall: `16px` accent for the active window, `6px` for an open one, two dots for several windows, a wide progress bar while an app reports progress.
 - **Start icon:** the four flat panes of Windows 11 in their own blue, not tinted by the accent.
-- **Buttons beside Start:** chosen by the user (Search, Task View, Show desktop, Clipboard, Settings).
+- **Buttons beside Start:** chosen by the user (Search, Task View, Show desktop, Clipboard, Settings). Done in `topbar`: `power/extra.rs`; the last three are off by default. Their order is fixed.
 - **System button (done):** network, sound, battery and Bluetooth are one button that opens Quick Settings.
   - Icons only, no percentages; one tooltip lists network, volume, battery and every device's level.
   - Bluetooth shows its symbol while a device that reports its battery is connected. At 20% or less that device's own icon takes the place, with an amber level line under it.

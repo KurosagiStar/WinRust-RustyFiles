@@ -268,7 +268,7 @@ pub(crate) unsafe fn paint_tools(dc: HDC, w: i32, h: i32, f_glyph: HFONT) {
             SEARCH => "\u{E721}",
             TASKVIEW => "\u{E7C4}",
             TRASH => "\u{E74D}",
-            _ => continue,
+            k => match crate::extra_glyph(k) { Some(g) => g, None => continue },
         };
         text(dc, glyph, rc, if hot { p.text } else { mix(p.dim, p.text, 0.45) }, DT_CENTER | DT_VCENTER);
     }

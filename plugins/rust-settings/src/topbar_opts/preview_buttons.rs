@@ -20,6 +20,9 @@ pub(super) unsafe fn paint_buttons(dc: HDC, ink: &mut Ink, b: RECT, t: &Theme, p
     if ss { seq.push((if wide { "SW" } else { "SC" }, p(if wide { 66 } else { 22 }), t.fg)); }
     if stv { seq.push(("TV", p(22), rgb(88, 86, 214))); }
     if rb { seq.push(("RB", p(22), mix(t.fg, t.card, 0.25))); }
+    for (f, tag) in [("desktop", "DB"), ("clipboard", "CB"), ("settings", "GB")] {
+        if read_opt(&format!("topbar-{f}-button.txt")) != 0 { seq.push((tag, p(22), mix(t.fg, t.card, 0.25))); }
+    }
     if !sf { add_start(&mut seq); }
     seq.push(("A1", p(22), rgb(48, 209, 88)));
     seq.push(("A2", p(22), rgb(255, 159, 10)));
@@ -65,10 +68,10 @@ pub(super) unsafe fn paint_buttons(dc: HDC, ink: &mut Ink, b: RECT, t: &Theme, p
             for &(tag, w, col) in &seq {
                 let hr = p(if tag == "SW" { 20 } else { 22 });
                 let rr = RECT { left: gx, top: cy - hr / 2, right: gx + w, bottom: cy + hr / 2 };
-                let alpha = if tag == "SW" || tag == "SC" { 0.14 } else if tag == "RB" { 0.16 } else { 0.88 };
+                let alpha = if tag == "SW" || tag == "SC" { 0.14 } else if matches!(tag, "RB" | "DB" | "CB" | "GB") { 0.16 } else { 0.88 };
                 glass::fill_rounded_on(g, rr, col, alpha, rd(if tag == "SW" { 18 } else { 6 }));
                 if tag == "A1" { glass::fill_rounded_on(g, RECT { left: gx + p(6), top: rr.bottom + p(1), right: gx + w - p(6), bottom: rr.bottom + p(3) }, t.accent, 1.0, rd(2)); }
-                drawn.push((rr, tag, if matches!(tag, "SW" | "SC" | "RB") { t.fg } else { rgb(255, 255, 255) }));
+                drawn.push((rr, tag, if matches!(tag, "SW" | "SC" | "RB" | "DB" | "CB" | "GB") { t.fg } else { rgb(255, 255, 255) }));
                 gx += w + gap;
             }
             glass::fill_rounded_on(g, RECT { left: sep1, top: cy - p(8), right: sep1 + 1, bottom: cy + p(8) }, t.fg, 0.16, 0);
@@ -91,6 +94,8 @@ pub(super) unsafe fn paint_buttons(dc: HDC, ink: &mut Ink, b: RECT, t: &Theme, p
                 "SW" => { ink.icon(10.5, "\u{E721}", RECT { left: rr.left + p(5), right: rr.left + p(21), ..rr }, col, DT_CENTER); ink.body(9.5, t!("Поиск", "Search", ar: "البحث", zh: "搜索", tw: "搜尋", es: "Buscar", ja: "検索", pt: "Busca", uk: "Пошук", fr: "Rechercher", de: "Suchen", tr: "Ara"), RECT { left: rr.left + p(21), right: rr.right - p(4), ..rr }, t.dim, DT_LEFT); }
                 "TV" => ink.icon(11.0, "\u{E7C4}", rr, col, DT_CENTER),
                 "RB" => ink.icon(11.0, "\u{E74D}", rr, col, DT_CENTER),
+                "CB" => ink.icon(11.0, "\u{E77F}", rr, col, DT_CENTER),
+                "GB" => ink.icon(11.0, "\u{E713}", rr, col, DT_CENTER),
                 _ => ink.icon(10.5, "\u{E737}", rr, col, DT_CENTER),
             }
         }

@@ -8,10 +8,12 @@ mod actions;
 mod dialog;
 mod close;
 mod paint;
+mod extra;
 
 pub(crate) use actions::{power_keys, power_name, hibernate_glyph, power_shown, set_power_shown, power_question, power_verb, power_cancel, ask_power, power_click, restart_menu, sleep_menu, start_power, start_power_shown, visible_start_power, toggle_power_bit, has_other_accounts, switch_user};
 pub(crate) use close::{close_bar};
 pub(crate) use dialog::{Button, ask_choice, confirm};
+pub(crate) use extra::{CLIP_B, CONF_B, DESK_B, EXTRA, extra_click, extra_glyph, extra_name};
 pub(crate) use paint::{paint_power, tools_keys, lead_keys, paint_lead};
 #[cfg(test)]
 use actions::{pill_keys};
@@ -40,21 +42,22 @@ mod tests {
         }
         let set = |k: Opt, v| opt_vals()[k as usize].store(v, Relaxed);
         set(Opt::RecycleBin, 1);
+        for e in EXTRA { set(e.1, 1); }
         set(Opt::NavigationIconPx, 24);
         set(Opt::TrayIconPx, 22);
-        let client = RECT { left: 0, top: 0, right: 512, bottom: 56 };
+        let client = RECT { left: 0, top: 0, right: 640, bottom: 56 };
         let width = |r: RECT| r.right - r.left;
         let tray = [width(tray::main_icon_bounds(client, 48)), width(tray::overflow_icon_bounds(0, 1))];
         unsafe {
             use windows_sys::Win32::Graphics::Gdi::GetPixel;
             let screen = GetDC(null_mut());
             let dc = CreateCompatibleDC(screen);
-            let bitmap = CreateCompatibleBitmap(screen, 512, 56);
+            let bitmap = CreateCompatibleBitmap(screen, 640, 56);
             ReleaseDC(null_mut(), screen);
             assert!(!bitmap.is_null() && !dc.is_null());
             let old = SelectObject(dc, bitmap);
             let mut l = layout(1920);
-            l.power = (304, 400);
+            l.power = (480, 576);
             l.x0 = 80;
             l.bw = 48;
             l.gap = 4;
@@ -74,7 +77,8 @@ mod tests {
                 };
                 [span(cell(l.gear_x, GEAR_X.1)), span(cell(l.lead_pos(SEARCH).unwrap(), l.bw)),
                     span(cell(l.lead_pos(TASKVIEW).unwrap(), l.bw)), span(cell(l.lead_pos(TRASH).unwrap(), l.bw)),
-                    span(cell(l.power.0 + 3, 26))]
+                    span(cell(l.lead_pos(DESK_B).unwrap(), l.bw)), span(cell(l.lead_pos(CLIP_B).unwrap(), l.bw)),
+                    span(cell(l.lead_pos(CONF_B).unwrap(), l.bw)), span(cell(l.power.0 + 3, 26))]
             };
             let auto = draw(0);
             let fixed = draw(24);

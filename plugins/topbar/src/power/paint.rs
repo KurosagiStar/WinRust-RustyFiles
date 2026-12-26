@@ -1,4 +1,5 @@
 use super::*;
+use super::extra::extra_keys;
 /// Draws the power buttons; `cell(start, len)` is the button's rectangle along the bar.
 pub(crate) unsafe fn paint_power(dc: HDC, l: &Layout, hot: i32, f_glyph: HFONT, cell: impl Fn(i32, i32) -> RECT) {
     let button_font = if mac_dock() { f_glyph } else { navigation_font(cell(0, sc(32)), f_glyph) };
@@ -24,6 +25,7 @@ pub(crate) fn tools_keys() -> Vec<i32> {
     if opt(Opt::NoSearch) == 0 { v.push(SEARCH); }
     if opt(Opt::NoTaskView) == 0 { v.push(TASKVIEW); }
     if opt(Opt::RecycleBin) != 0 { v.push(TRASH); }
+    v.extend(extra_keys());
     if opt(Opt::NoGear) == 0 { v.push(GEAR); }
     v
 }
@@ -43,17 +45,20 @@ pub(crate) fn lead_keys() -> &'static [i32] {
         0 => 1,
         _ => 0,
     };
-    lead_row(search, opt(Opt::NoTaskView) == 0, opt(Opt::RecycleBin) != 0)
+    let mut row = vec![SEARCH; search];
+    if opt(Opt::NoTaskView) == 0 { row.push(TASKVIEW); }
+    if opt(Opt::RecycleBin) != 0 { row.push(TRASH); }
+    row.extend(extra_keys());
+    kept(row)
 }
 
-fn lead_row(search: usize, taskview: bool, trash: bool) -> &'static [i32] {
-    const ALL: [i32; 6] = [SEARCH, SEARCH, SEARCH, SEARCH, TASKVIEW, TRASH];
-    match (taskview, trash) {
-        (true, true) => &ALL[4 - search..],
-        (true, false) => &ALL[4 - search..5],
-        (false, false) => &ALL[..search],
-        (false, true) => [&[TRASH][..], &[SEARCH, TRASH], &[], &[], &[SEARCH, SEARCH, SEARCH, SEARCH, TRASH]][search],
-    }
+/// The row as a static slice: hit testing asks for it all the time, and only a few rows are ever used.
+fn kept(row: Vec<i32>) -> &'static [i32] {
+    thread_local! { static ROWS: RefCell<Vec<&'static [i32]>> = const { RefCell::new(Vec::new()) }; }
+    ROWS.with_borrow_mut(|rows| match rows.iter().find(|r| ***r == row[..]) {
+        Some(&r) => r,
+        None => { rows.push(Box::leak(row.into_boxed_slice())); rows[rows.len() - 1] }
+    })
 }
 
 /// The gear, compressed buttons and power group can have three different slot sizes.
@@ -75,14 +80,15 @@ unsafe fn navigation_font(cell: RECT, fallback: HFONT) -> HFONT {
     font
 }
 
-/// The gear, Search, Task View and Recycle Bin; `cell(start, len)` is a button's rectangle along the bar.
+/// The gear, Search, Task View, Recycle Bin and the optional ones; `cell(start, len)` is a button's rectangle along the bar.
 pub(crate) unsafe fn paint_lead(dc: HDC, l: &Layout, hot: i32, f_glyph: HFONT, cell: impl Fn(i32, i32) -> RECT) {
-    let all = [
+    let mut all = vec![
         (GEAR, gear_on_bar().then_some(l.gear_x), sc(GEAR_X.1), "\u{E713}"),
         (SEARCH, l.lead_pos(SEARCH), l.bw, "\u{E721}"),
         (TASKVIEW, l.lead_pos(TASKVIEW), l.bw, "\u{E7C4}"),
         (TRASH, l.lead_pos(TRASH), l.bw, "\u{E74D}"),
     ];
+    all.extend(EXTRA.map(|(k, _, glyph)| (k, l.lead_pos(k), l.bw, glyph)));
     if let Some(at) = l.lead_pos(TOOLS) {
         // Windows 7 tools dropdown: one chevron next to Start, turned over while its strip is open.
         let rc = cell(at, l.bw);
