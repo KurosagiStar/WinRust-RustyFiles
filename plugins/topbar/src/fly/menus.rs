@@ -282,6 +282,8 @@ pub(crate) fn admin_label() -> &'static str {
 
 
 mod actions;
+mod app;
+pub(crate) use app::{bar_pin_label, tasks_label};
 pub(in crate::fly) use actions::{app_menu, app_menu_of, app_menu_path, mixer_title, output_failed, output_title, sound_settings, safe_admin_target};
 pub(crate) use actions::{output_menu, speaker_menu};
 pub(in crate::fly) use actions::output_items;

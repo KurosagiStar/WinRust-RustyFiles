@@ -23,7 +23,7 @@ pub(in crate::fly) unsafe fn app_menu_of(hw: HWND, ai: usize, x: i32, y: i32) {
     if path.starts_with(GROUP) {
         return;
     }
-    app_menu_path_inner(hw, &path, Some(ai), x, y);
+    app::app_menu_path_inner(hw, &path, Some(ai), x, y);
 }
 
 /// Right-click menu for any Start app path (Pinned Start Apps or Pinned Group members).
@@ -31,74 +31,7 @@ pub(in crate::fly) unsafe fn app_menu_path(hw: HWND, path: &str, x: i32, y: i32)
     if path.starts_with(GROUP) {
         return;
     }
-    app_menu_path_inner(hw, path, None, x, y);
-}
-
-unsafe fn app_menu_path_inner(hw: HWND, path: &str, app_idx: Option<usize>, x: i32, y: i32) {
-    let m = CreatePopupMenu();
-    if m.is_null() {
-        return;
-    }
-    let file = !path.starts_with("shell:");
-    let admin = safe_admin_target(path).and_then(|(w, s)| admin::Launcher::for_app(w, &s));
-    let pin_label = if start_pinned(path) { t!("Убрать из Пуска", "Remove from Start", ar: "الإزالة من ابدأ", ja: "スタートから削除", pt: "Remover do Iniciar", zh: "从开始菜单移除", es: "Quitar de Inicio", de: "Aus Start entfernen", fr: "Retirer de Démarrer", tr: "Başlat'tan kaldır", tw: "從開始功能表移除", uk: "Прибрати з «Пуску»") } else { t!("Добавить в Пуск", "Add to Start", ar: "الإضافة إلى ابدأ", ja: "スタートに追加", pt: "Adicionar ao Iniciar", zh: "添加到开始菜单", es: "Agregar a Inicio", de: "Zu Start hinzufügen", fr: "Ajouter à Démarrer", tr: "Başlat'a ekle", tw: "新增至開始功能表", ko: "시작 메뉴에 추가", uk: "Додати до Пуску") };
-    let menu = [
-        (1, t!("Открыть", "Open", ar: "فتح", ja: "開く", pt: "Abrir", zh: "打开", es: "Abrir", de: "Öffnen", fr: "Ouvrir", tr: "Aç", tw: "開啟", ko: "열기", uk: "Відкрити")),
-        (2, admin_label()),
-        (3, t!("Расположение файла", "Open file location", ar: "فتح موقع الملف", ja: "ファイルの場所を開く", pt: "Abrir local do arquivo", zh: "打开文件所在位置", es: "Abrir ubicación del archivo", de: "Dateispeicherort öffnen", fr: "Ouvrir l’emplacement du fichier", tr: "Dosya konumunu aç", tw: "開啟檔案位置", uk: "Розташування файлу")),
-        (4, pin_label),
-        (5, uninstall::label()),
-        (6, t!("Убрать из недавних", "Remove from Recent", ar: "الإزالة من الأخيرة", ja: "最近使ったアプリから削除", pt: "Remover dos recentes", zh: "从最近使用中移除", es: "Quitar de recientes", de: "Aus „Zuletzt verwendet“ entfernen", fr: "Retirer des récentes", tr: "Son kullanılanlardan kaldır", tw: "從最近使用中移除", uk: "Прибрати з нещодавніх")),
-    ];
-    let removable = uninstall::removable(path);
-    let recent = app_idx.is_some() && is_windows_recent(path);
-    for (id, label) in menu {
-        if (file || id != 3) && (removable || id != 5) && (id != 6 || recent) {
-            let flags = if id == 2 && admin.is_none() { MF_GRAYED } else { MF_STRING };
-            AppendMenuW(m, flags, id, wide(label).as_ptr());
-        }
-    }
-    let mut pt = POINT { x, y };
-    ClientToScreen(hw, &mut pt);
-    i18n::style::menus();
-    let cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hw, null());
-    DestroyMenu(m);
-    match cmd {
-        1 => {
-            // by path: the app list may have been reloaded while the menu was open, so the old index can be another app
-            let at = app_idx.and_then(|_| lock_apps().iter().position(|a| a.path_str.eq_ignore_ascii_case(path)));
-            if let Some(ai) = at {
-                run_act(Act::Fav(ai), zeroed(), 0); // opens it and closes Start
-            } else {
-                launch_path(path);
-                close();
-            }
-            return;
-        }
-        2 => {
-            if let Some(admin) = admin { admin.launch(); }
-            return;
-        }
-        3 => {
-            winrust_common::reveal(path);
-        }
-        4 => {
-            start_toggle(path);
-            return; // stay open, the list just changed
-        }
-        6 => {
-            forget_windows_recent(path);
-            clamp_start_scroll(size(Kind::Start).0);
-            return; // stay open, the row just went
-        }
-        5 => {
-            close();
-            uninstall::ask(path);
-            return;
-        }
-        _ => return,
-    }
-    close();
+    app::app_menu_path_inner(hw, path, None, x, y);
 }
 
 pub(in crate::fly) fn output_title() -> &'static str {

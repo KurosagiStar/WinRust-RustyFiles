@@ -88,7 +88,7 @@ pub(super) unsafe fn app_menu_on(hwnd: HWND, h: i32, on: Option<(i32, HWND, bool
     let mut jumps: Vec<_> = Vec::new();
     if !jexe.is_empty() {
         for g in jump::for_exe(&jexe) {
-            let caption = g.name.clone().unwrap_or_else(|| t!("Задачи", "Tasks", ar: "المهام", ja: "タスク", pt: "Tarefas", zh: "任务", es: "Tareas", de: "Aufgaben", fr: "Tâches", tr: "Görevler", tw: "工作", ko: "작업", uk: "Завдання").to_string());
+            let caption = g.name.clone().unwrap_or_else(|| fly::tasks_label().to_string());
             let head = fly::MItem::head(caption);
             items.push((if items.is_empty() { head } else { head.sep() }, A::Caption));
             for it in g.items.into_iter().take(if g.name.is_some() { 5 } else { 8 }) {
@@ -114,9 +114,9 @@ pub(super) unsafe fn app_menu_on(hwnd: HWND, h: i32, on: Option<(i32, HWND, bool
         items.push((fly::MItem::new(t!("Копировать путь", "Copy path", ar: "نسخ المسار", ja: "パスをコピー", pt: "Copiar caminho", zh: "复制路径", es: "Copiar ruta", de: "Pfad kopieren", fr: "Copier le chemin", tr: "Yolu kopyala", tw: "複製路徑", ko: "경로 복사", uk: "Копіювати шлях")), A::CopyPath));
     }
     if pin.is_some() {
-        items.push((fly::MItem::new(t!("Открепить от панели", "Unpin from the bar", ar: "إلغاء التثبيت من الشريط", ja: "バーから固定を外す", pt: "Desafixar da barra", zh: "从任务栏取消固定", es: "Desanclar de la barra", de: "Von Leiste lösen", fr: "Désépingler de la barre", tr: "Çubuktan kaldır", tw: "從工作列取消釘選", uk: "Відкріпити від панелі")), A::Pin));
+        items.push((fly::MItem::new(fly::bar_pin_label(true)), A::Pin));
     } else if !exe.is_empty() && (store.is_some() || !is_app_frame(&exe)) {
-        items.push((fly::MItem::new(t!("Закрепить на панели", "Pin to the bar", ar: "تثبيت على الشريط", ja: "バーに固定する", pt: "Fixar na barra", zh: "固定到任务栏", es: "Anclar a la barra", de: "An Leiste anheften", fr: "Épingler à la barre", tr: "Çubuğa sabitle", tw: "釘選到工作列", uk: "Закріпити на панелі")), A::Pin));
+        items.push((fly::MItem::new(fly::bar_pin_label(false)), A::Pin));
     }
     if let Some(p) = pin.filter(|_| !lnk.is_empty()) {
         let n = PINS.with_borrow(|p| p.len());

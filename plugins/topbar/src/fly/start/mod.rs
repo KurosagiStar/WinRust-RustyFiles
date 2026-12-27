@@ -138,7 +138,7 @@ pub(in crate::fly) use favorites::{FAV_H, FAV_N, FAV_ROW, fav_on, favorites, fav
 pub(in crate::fly) use filter::{EnterHover, EnterTarget, arrow_row, clear_windows_recent, enter_choice, filtered, forget_windows_recent, is_windows_recent, note_windows_recent_launch};
 pub(in crate::fly) use layout::{FOLDER_HALF_ICON, LINK_H, LINK_PAD, SIDE_W, Seg, app_rect, cap_h, fav_h, fav_y, foot, foot_menu, foot_rects, search_kb_rect, on_search, grid, is_open_folder_child, link_go, links, links_on, list_right, list_y, scroll_max, show_start_search, start_h, start_rows, start_step, start_top, start_w, store_on, win7_links};
 pub(crate) use layout::{place_label, start_places_mask, toggle_start_place};
-pub(in crate::fly) use pins_io::{find_loose_exes, on_files, pinned_load, save_pins};
+pub(in crate::fly) use pins_io::{same_start_app, find_loose_exes, on_files, pinned_load, save_pins};
 #[cfg(test)]
 pub(in crate::fly) use pins_io::score;
 #[cfg(test)]
