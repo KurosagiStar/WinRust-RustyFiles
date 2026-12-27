@@ -112,6 +112,8 @@ pub(in crate::fly) fn move_start_sel(w: i32, wp: usize) -> bool {
             }
         }
     };
+    // the first arrow only shows the mark, on the first entry
+    let next = if CHOSEN.replace(true) || QUERY.with_borrow(|q| !q.is_empty()) { next } else { cur };
     SEL.set(next);
     let bounds = layout.nodes.iter().find_map(|n| match *n {
         StartNode::PinTile { idx, top, bottom, .. } if next < layout.pin_count && idx == next => Some((top, bottom)),

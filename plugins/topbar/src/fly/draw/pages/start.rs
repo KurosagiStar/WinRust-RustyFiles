@@ -54,6 +54,8 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
         }
     }
 
+    // as in Windows, what Enter opens is marked once an arrow key or a search asks for it
+    let show_sel = OPEN_PIN_GROUP.get().is_none() && (CHOSEN.get() || !q.is_empty());
     let now = std::time::Instant::now();
     for node in &layout.nodes {
         match node {
@@ -91,7 +93,7 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
                     }),
                     _ => 0.0,
                 };
-                let sel = *idx == SEL.get() && OPEN_PIN_GROUP.get().is_none();
+                let sel = *idx == SEL.get() && show_sel;
                 let base = if sel { mix(pal().bg, pal().accent, 0.12) } else { pal().bg };
                 if pulse > 0.0 || sel {
                     BUSY.set(BUSY.get() || pulse > 0.0);
@@ -111,7 +113,7 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
                     let age = now_ms().saturating_sub(j.1) as f32 / 1200.0;
                     if age < 1.0 && !j.0.is_empty() && app.path == wide(&j.0) { (1.0 - age) * (1.0 - age) } else { 0.0 }
                 });
-                let sel = (layout.pin_count + *idx) == SEL.get() && OPEN_PIN_GROUP.get().is_none();
+                let sel = (layout.pin_count + *idx) == SEL.get() && show_sel;
                 let base = if sel { mix(pal().bg, pal().accent, 0.12) } else { pal().bg };
                 if pulse > 0.0 || sel {
                     BUSY.set(BUSY.get() || pulse > 0.0);

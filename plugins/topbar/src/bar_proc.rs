@@ -191,8 +191,13 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
         }
         WM_DROPFILES => on_drop(hwnd, wp as HDROP),
         WM_MOUSEMOVE | WM_MOUSELEAVE | WM_MOUSEWHEEL | WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_LBUTTONUP | WM_CAPTURECHANGED => {
+            let was = fly::current_hwnd();
+            let held = || BUTTON_DRAG.with_borrow(|d| d.is_some()) || TRAY_DRAG.with_borrow(|d| d.is_some());
+            let waited = held(); // the button acts on its release
             bar_input::on_input(hwnd, msg, wp, lp);
+            if msg == WM_LBUTTONDOWN && !held() || msg == WM_LBUTTONUP && waited { fly::pressed_outside(was); }
         }
+        WM_MOUSEACTIVATE if fly::keeps_focus(lp) => return MA_NOACTIVATE as LRESULT,
         CALLBACK => {
             if wp == ABN_FULLSCREENAPP as usize {
                 fs_update(hwnd);

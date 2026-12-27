@@ -154,6 +154,7 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
     // the pointer's position along the bar is in this bar's real pixels: the buttons are looked up at its monitor's own scale
     let over = || at_monitor(hwnd, || hit(hwnd, if vert() { y } else { x }));
     match msg {
+        WM_MOUSEACTIVATE if fly::keeps_focus(lp) => return MA_NOACTIVATE as LRESULT,
         WM_PAINT => at_monitor(hwnd, || paint(hwnd)),
         WM_DROPFILES => {
             let hd = wp as HDROP;
@@ -249,8 +250,9 @@ pub(super) unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
             }
         }
         WM_LBUTTONDOWN | WM_MBUTTONDOWN => {
-            let h = over();
+            let (h, was) = (over(), fly::current_hwnd());
             press_button(hwnd, h, msg, wp);
+            fly::pressed_outside(was);
             InvalidateRect(hwnd, null(), 0);
         }
         WM_MOUSEWHEEL if HOT.get().0 == hwnd && crate::status::group::has(HOT.get().1) => {

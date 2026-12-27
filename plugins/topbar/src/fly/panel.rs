@@ -261,3 +261,13 @@ pub(super) unsafe fn start_region(w: i32, h: i32) -> HRGN {
     out
 }
 
+/// WM_MOUSEACTIVATE on a bar: a left press leaves the focus in the open panel. Were the bar activated, the panel would
+/// close halfway through and Windows would drop the press, so every second click on a button was lost.
+pub(crate) fn keeps_focus(lp: LPARAM) -> bool {
+    FLY.get().is_some() && (lp >> 16 & 0xffff) as u32 == WM_LBUTTONDOWN
+}
+
+/// After a bar handled a press: closes the panel that was open before it, `was`, unless the press closed or replaced it.
+pub(crate) fn pressed_outside(was: Option<HWND>) {
+    if was.is_some_and(|h| !h.is_null() && h == FH.get()) { close(); }
+}

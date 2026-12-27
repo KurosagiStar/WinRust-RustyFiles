@@ -58,7 +58,7 @@ use state::*;
 use sync::*;
 use wheel::*;
 use wnd::proc;
-pub use panel::{close, close_now, init, preview_start, toggle, toggle_click};
+pub(crate) use panel::{keeps_focus, pressed_outside}; pub use panel::{close, close_now, init, preview_start, toggle, toggle_click};
 pub(crate) use panel::{move_over_pill, preview_type, toggle_month, typed};
 pub(crate) use pos::{move_menu, move_to_bar};
 pub use state::{MItem, sleep_now};
