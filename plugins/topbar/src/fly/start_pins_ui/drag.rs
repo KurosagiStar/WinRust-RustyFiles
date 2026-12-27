@@ -170,8 +170,8 @@ pub(in crate::fly) unsafe fn live_pin_drag(d: &mut PinDrag) {
             if member_count == 0 {
                 return;
             }
-            let vis_rows = group_visible_rows(h, member_count);
-            let card = group_card_rect(w, h, member_count);
+            let vis_rows = group_visible_rows(h);
+            let card = group_card_rect(w, h);
             if !pt_in_rect(card, d.cur.0, d.cur.1) {
                 return;
             }

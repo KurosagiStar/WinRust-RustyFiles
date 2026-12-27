@@ -328,3 +328,14 @@ fn parse_with_default_uses_custom_fallback_group_name() {
         }]
     );
 }
+
+#[test]
+fn step_moves_a_pin_or_a_member_and_stops_at_the_ends() {
+    let mut l = PinLayout::parse("a\n[G]\n  b\n  c\nd");
+    assert!(l.step(0, None, 1));
+    assert!(!l.step(0, None, -1));
+    assert!(l.step(0, Some(1), -1));
+    assert!(!l.step(0, Some(1), 1));
+    assert!(!l.step(2, None, 1));
+    assert_eq!(l.serialize(), "[G]\n  c\n  b\na\nd");
+}

@@ -36,7 +36,7 @@ unsafe fn shoot(to: &std::path::Path, k: Kind) {
                     paint_cal(dc, w, txt, small, glyph, title, semi, gs, small);
                     paint_notes(dc, w, &parts::Fonts { txt, small, glyph, title, semi, gs });
                 }
-                Kind::Start => paint_start(dc, k, w, h, txt, small, glyph, semi, title, small),
+                Kind::Start => paint_start(dc, k, w, h, txt, small, glyph, semi, small),
                 _ => paint_quick(dc, k, [small, glyph, semi, gs]),
             }
             winrust_common::dwrite::flush_text_frame();

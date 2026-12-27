@@ -2,7 +2,7 @@ use super::*;
 use super::layout::{content_bottom, divider_x, footer_rect, rows_bottom, search_rect, shutdown_rect};
 
 /// Draw the Win7-style Start menu: two columns on a sleek dark surface.
-pub(crate) unsafe fn paint_start_win7(dc: HDC, _k: Kind, w: i32, h: i32, f_txt: HFONT, f_small: HFONT, f_glyph: HFONT, _f_semi: HFONT, f_title: HFONT) {
+pub(crate) unsafe fn paint_start_win7(dc: HDC, _k: Kind, w: i32, h: i32, f_txt: HFONT, f_small: HFONT, f_glyph: HFONT, _f_semi: HFONT) {
     let over = OVER.get();
     let q = QUERY.with_borrow(|q| q.clone());
     let p = pal();
@@ -129,7 +129,7 @@ pub(crate) unsafe fn paint_start_win7(dc: HDC, _k: Kind, w: i32, h: i32, f_txt: 
 
     // An open Pinned Group card sits over both columns, as it does over the tile grid in the other styles.
     if q_empty {
-        paint_open_group(dc, w, h, apps.as_slice(), card(), f_small, f_txt, f_title, None);
+        paint_open_group(dc, w, h, apps.as_slice(), card(), f_small, f_txt, None);
     }
 }
 

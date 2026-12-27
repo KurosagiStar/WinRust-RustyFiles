@@ -8,20 +8,18 @@ pub(super) fn pt_in_rect(rc: RECT, x: i32, y: i32) -> bool {
 }
 
 /// Number of visible rows inside an open Pinned Group card, clamped to fit `h` even at 175%-200% DPI.
-pub(in crate::fly) fn group_visible_rows(h: i32, member_count: usize) -> usize {
-    let max_fit = ((h - 48 - GROUP_TITLE_H - 16) / GRID_H).clamp(1, 4) as usize;
-    member_count.div_ceil(GROUP_COLS).max(1).min(max_fit)
+pub(in crate::fly) fn group_visible_rows(h: i32) -> usize {
+    ((h - 32 - GROUP_TITLE_H - GROUP_PAD) / GRID_H).clamp(1, GROUP_ROWS) as usize
 }
 
 fn group_max_scroll_row(h: i32, member_count: usize) -> usize {
     let total_rows = member_count.div_ceil(GROUP_COLS).max(1);
-    total_rows.saturating_sub(group_visible_rows(h, member_count))
+    total_rows.saturating_sub(group_visible_rows(h))
 }
 
 /// Centered 4-column card rect for an open Pinned Group (in physical client px), never overflowing `h`.
-pub(in crate::fly) fn group_card_rect(w: i32, h: i32, member_count: usize) -> RECT {
-    let rows = group_visible_rows(h, member_count) as i32;
-    let card_h = GROUP_TITLE_H + rows * GRID_H + 16;
+pub(in crate::fly) fn group_card_rect(w: i32, h: i32) -> RECT {
+    let card_h = GROUP_TITLE_H + group_visible_rows(h) as i32 * GRID_H + GROUP_PAD;
     let card_w = GROUP_CARD_W.min((w - 24).max(200));
     let left = (w - card_w) / 2;
     let top = ((h - card_h) / 2).max(16);
@@ -29,7 +27,7 @@ pub(in crate::fly) fn group_card_rect(w: i32, h: i32, member_count: usize) -> RE
 }
 
 pub(in crate::fly) fn group_title_rect(card: RECT) -> RECT {
-    RECT { left: card.left + sc(16), top: card.top + sc(10), right: card.right - sc(16), bottom: card.top + sc(42) }
+    RECT { left: card.left + sc(GROUP_PAD), top: card.top + sc(34), right: card.right - sc(GROUP_PAD), bottom: card.top + sc(70) }
 }
 
 /// Visible rect of member `j` inside the open Pinned Group card, taking vertical row scroll into account.
@@ -39,8 +37,8 @@ pub(in crate::fly) fn group_member_rect(card: RECT, j: usize, scroll_row: usize,
         return None;
     }
     let vis_row = (row - scroll_row) as i32;
-    let cw = (card.right - card.left - sc(32)) / GROUP_COLS as i32;
-    let left = card.left + sc(16) + col as i32 * cw;
+    let cw = (card.right - card.left - 2 * sc(GROUP_PAD)) / GROUP_COLS as i32;
+    let left = card.left + sc(GROUP_PAD) + col as i32 * cw;
     let top = card.top + sc(GROUP_TITLE_H) + vis_row * sc(GRID_H);
     Some(RECT { left, top, right: left + cw, bottom: top + sc(GRID_H) })
 }
@@ -99,7 +97,7 @@ pub(in crate::fly) fn move_pin_group_sel(wp: usize) -> bool {
     let next = if og.marked { next } else { cur }; // the first arrow only shows where it stands
     og.marked = true;
     let h = size(Kind::Start).1;
-    let vis = group_visible_rows(h, n);
+    let vis = group_visible_rows(h);
     let row = next / GROUP_COLS;
     if row < og.scroll_row {
         og.scroll_row = row;
@@ -118,6 +116,16 @@ pub(in crate::fly) unsafe fn activate_pin_group_sel() -> bool {
         return true;
     }
     false
+}
+
+/// Closes the card when its group is gone (one app left is a pin again).
+pub(in crate::fly) unsafe fn settle_open_group(hw: HWND) {
+    if OPEN_PIN_GROUP.get().is_some() && open_group_snapshot().is_none() { close_pin_group(hw, false); }
+}
+
+/// The caller deletes it.
+pub(in crate::fly) unsafe fn group_title_font() -> HFONT {
+    CreateFontW(-sc(20), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, wide(ui_face()).as_ptr())
 }
 
 pub(in crate::fly) unsafe fn close_pin_group(hw: HWND, commit: bool) {
@@ -139,8 +147,7 @@ pub(super) unsafe fn group_rename_hit_char(hw: HWND, title_rc: RECT, buf: &str, 
     if dc.is_null() {
         return buf.chars().count();
     }
-    let face = wide(ui_face());
-    let f = CreateFontW(-sc(15), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, face.as_ptr());
+    let f = group_title_font();
     let old = SelectObject(dc, f);
     let inner_l = title_rc.left + sc(10);
     let inner_r = title_rc.right - sc(10);

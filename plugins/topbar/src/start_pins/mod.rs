@@ -235,6 +235,13 @@ impl PinLayout {
         true
     }
 
+    /// Moves a pin, or a member of a group, one place back or on.
+    pub fn step(&mut self, item: usize, member: Option<usize>, by: isize) -> bool {
+        let from = member.unwrap_or(item);
+        let Some(to) = from.checked_add_signed(by) else { return false };
+        if member.is_some() { self.reorder_in_group(item, from, to) } else { self.reorder_top(from, to) }
+    }
+
     pub fn ungroup_item(&mut self, group_idx: usize, member_idx: usize, insert_at: Option<usize>) -> bool {
         let member = match self.items.get_mut(group_idx) {
             Some(StartItem::Group { apps, .. }) if member_idx < apps.len() => apps.remove(member_idx),

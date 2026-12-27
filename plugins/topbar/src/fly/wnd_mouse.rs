@@ -134,8 +134,9 @@ pub(super) unsafe fn on_mouse(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kin
                         crate::start_pins::StartItem::App(p) => Some(p.clone()),
                         crate::start_pins::StartItem::Group { .. } => None,
                     });
-                    if let Some(path) = path {
-                        app_menu_path(hw, &path, x, y);
+                    match path {
+                        Some(path) => app_menu_path(hw, &path, x, y),
+                        None => pin_group_menu(hw, idx, x, y),
                     }
                 }
                 (Kind::Start, Some((_, Act::PinGroupBackdrop))) => {

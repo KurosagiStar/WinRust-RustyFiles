@@ -19,7 +19,7 @@ pub(crate) fn tasks_label() -> String { t!("Задачи", "Tasks", ar: "الم�
 
 /// What a row shows at its left.
 #[derive(Clone, Copy)]
-enum Mark { Glyph(&'static str), Icon(HICON) }
+pub(super) enum Mark { Glyph(&'static str), Icon(HICON) }
 
 /// A 32-bit picture for a menu row. It is taller than its icon: that is what gives the row the height of Windows 11's.
 unsafe fn picture(mark: Mark) -> HBITMAP {
@@ -66,16 +66,40 @@ unsafe fn picture(mark: Mark) -> HBITMAP {
 }
 
 /// A popup menu and the pictures its rows borrow.
-struct Popup { menu: HMENU, pictures: Vec<HBITMAP> }
+pub(super) struct Popup { menu: HMENU, pictures: Vec<HBITMAP> }
 
 impl Popup {
-    unsafe fn add(&mut self, id: usize, label: &str, mark: Mark) {
-        if AppendMenuW(self.menu, MF_STRING, id, wide(&label.replace('&', "&&")).as_ptr()) == 0 { return; }
+    /// None: Windows gave no menu.
+    pub(super) unsafe fn new() -> Option<Self> {
+        let menu = CreatePopupMenu();
+        if menu.is_null() { return None; }
+        SetMenuInfo(menu, &MENUINFO { cbSize: size_of::<MENUINFO>() as u32, fMask: MIM_STYLE, dwStyle: MNS_CHECKORBMP, ..zeroed() });
+        Some(Self { menu, pictures: vec![] })
+    }
+    pub(super) unsafe fn add(&mut self, id: usize, label: &str, mark: Mark) { self.put(MF_STRING, id, label, mark); }
+    /// A row that opens a list of names; no row when there are none.
+    pub(super) unsafe fn sub(&mut self, rows: &[(usize, String)], label: &str, mark: Mark) {
+        if rows.is_empty() { return; }
+        let menu = CreatePopupMenu();
+        if menu.is_null() { return; }
+        for (id, name) in rows { AppendMenuW(menu, MF_STRING, *id, wide(&short(name).replace('&', "&&")).as_ptr()); }
+        if !self.put(MF_STRING | MF_POPUP, menu as usize, label, mark) { DestroyMenu(menu); } // otherwise it goes with this menu
+    }
+    unsafe fn put(&mut self, flags: u32, id: usize, label: &str, mark: Mark) -> bool {
+        if AppendMenuW(self.menu, flags, id, wide(&label.replace('&', "&&")).as_ptr()) == 0 { return false; }
         let bmp = picture(mark);
-        if bmp.is_null() { return; }
+        if bmp.is_null() { return true; }
         let item = MENUITEMINFOW { cbSize: size_of::<MENUITEMINFOW>() as u32, fMask: MIIM_BITMAP, hbmpItem: bmp, ..zeroed() };
-        SetMenuItemInfoW(self.menu, id as u32, 0, &item);
+        SetMenuItemInfoW(self.menu, (GetMenuItemCount(self.menu) - 1) as u32, 1, &item);
         self.pictures.push(bmp);
+        true
+    }
+    /// Shows it at a point of `hw` and waits; 0: nothing was chosen.
+    pub(super) unsafe fn track(&self, hw: HWND, x: i32, y: i32) -> usize {
+        let mut pt = POINT { x, y };
+        ClientToScreen(hw, &mut pt);
+        i18n::style::menus();
+        TrackPopupMenu(self.menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hw, null()) as usize
     }
     unsafe fn line(&self) { AppendMenuW(self.menu, MF_SEPARATOR, 0, null()); }
 }
@@ -112,18 +136,8 @@ unsafe fn on_bar(path: &str, exe: &str) -> (bool, Option<usize>) {
     (true, PINS.with_borrow(|p| p.iter().position(|p| p.target == exe && p.args == args)))
 }
 
-/// Where the app stands among Start's tiles, when it can move to the front.
-fn movable(path: &str) -> Option<usize> {
-    lock_pins().items.iter().position(|i| matches!(i, crate::start_pins::StartItem::App(p) if same_start_app(p, path))).filter(|&i| i > 0)
-}
-
 pub(super) unsafe fn app_menu_path_inner(hw: HWND, path: &str, app_idx: Option<usize>, x: i32, y: i32) {
-    let menu = CreatePopupMenu();
-    if menu.is_null() {
-        return;
-    }
-    let mut m = Popup { menu, pictures: vec![] };
-    SetMenuInfo(menu, &MENUINFO { cbSize: size_of::<MENUINFO>() as u32, fMask: MIM_STYLE, dwStyle: MNS_CHECKORBMP, ..zeroed() });
+    let Some(mut m) = Popup::new() else { return };
     let file = !path.starts_with("shell:");
     let exe = program_of(path);
     let admin = safe_admin_target(path).and_then(|(w, s)| admin::Launcher::for_app(w, &s));
@@ -132,52 +146,37 @@ pub(super) unsafe fn app_menu_path_inner(hw: HWND, path: &str, app_idx: Option<u
     for g in if exe.is_empty() { vec![] } else { crate::jump::for_exe(&exe) } {
         if g.items.is_empty() { continue; }
         let caption = g.name.unwrap_or_else(tasks_label);
-        AppendMenuW(menu, MF_GRAYED, 0, wide(&short(&caption).replace('&', "&&")).as_ptr());
+        AppendMenuW(m.menu, MF_GRAYED, 0, wide(&short(&caption).replace('&', "&&")).as_ptr());
         for it in g.items.into_iter().take(5) {
             m.add(JUMP + jumps.len(), &short(&it.title), Mark::Icon(it.icon.0 as HICON));
             jumps.push(it);
         }
         m.line();
     }
-    m.add(1, t!("Открыть", "Open", ar: "فتح", ja: "開く", pt: "Abrir", zh: "打开", es: "Abrir", de: "Öffnen", fr: "Ouvrir", tr: "Aç", tw: "開啟", ko: "열기", uk: "Відкрити"), Mark::Glyph("\u{E8A7}"));
-    if admin.is_some() { m.add(2, admin_label(), Mark::Glyph("\u{E7EF}")); }
-    if file { m.add(3, t!("Расположение файла", "Open file location", ar: "فتح موقع الملف", ja: "ファイルの場所を開く", pt: "Abrir local do arquivo", zh: "打开文件所在位置", es: "Abrir ubicación del archivo", de: "Dateispeicherort öffnen", fr: "Ouvrir l’emplacement du fichier", tr: "Dosya konumunu aç", tw: "開啟檔案位置", uk: "Розташування файлу"), Mark::Glyph("\u{E838}")); }
-    m.line();
     let pinned = start_pinned(path);
-    if movable(path).is_some() {
-        m.add(7, t!("Переместить в начало", "Move to front", ar: "نقل إلى المقدمة", ja: "先頭に移動", pt: "Mover para o início", zh: "移到最前面", es: "Mover al principio", de: "An den Anfang", fr: "Déplacer au début", tr: "Başa taşı", tw: "移到最前面", uk: "Перемістити на початок"), Mark::Glyph("\u{E74A}"));
-    }
+    // only on the tile itself: in the list and among the results the app has no place to change
+    let place = if app_idx.is_none() { arrange::Arrange::of_app(path) } else { None };
+    if let Some(place) = &place { place.add(&mut m); }
     m.add(4, if pinned { t!("Убрать из Пуска", "Remove from Start", ar: "الإزالة من ابدأ", ja: "スタートから削除", pt: "Remover do Iniciar", zh: "从开始菜单移除", es: "Quitar de Inicio", de: "Aus Start entfernen", fr: "Retirer de Démarrer", tr: "Başlat'tan kaldır", tw: "從開始功能表移除", uk: "Прибрати з «Пуску»") } else { t!("Добавить в Пуск", "Add to Start", ar: "الإضافة إلى ابدأ", ja: "スタートに追加", pt: "Adicionar ao Iniciar", zh: "添加到开始菜单", es: "Agregar a Inicio", de: "Zu Start hinzufügen", fr: "Ajouter à Démarrer", tr: "Başlat'a ekle", tw: "新增至開始功能表", ko: "시작 메뉴에 추가", uk: "Додати до Пуску") }, Mark::Glyph(if pinned { "\u{E77A}" } else { "\u{E718}" }));
-    let (holdable, pin) = on_bar(path, &exe);
-    if holdable { m.add(8, bar_pin_label(pin.is_some()), Mark::Glyph(if pin.is_some() { "\u{E77A}" } else { "\u{E718}" })); }
     if app_idx.is_some() && is_windows_recent(path) {
         m.add(6, t!("Убрать из недавних", "Remove from Recent", ar: "الإزالة من الأخيرة", ja: "最近使ったアプリから削除", pt: "Remover dos recentes", zh: "从最近使用中移除", es: "Quitar de recientes", de: "Aus „Zuletzt verwendet“ entfernen", fr: "Retirer des récentes", tr: "Son kullanılanlardan kaldır", tw: "從最近使用中移除", uk: "Прибрати з нещодавніх"), Mark::Glyph("\u{E711}"));
     }
+    if admin.is_some() || file { m.line(); }
+    if admin.is_some() { m.add(2, admin_label(), Mark::Glyph("\u{E7EF}")); }
+    if file { m.add(3, t!("Расположение файла", "Open file location", ar: "فتح موقع الملف", ja: "ファイルの場所を開く", pt: "Abrir local do arquivo", zh: "打开文件所在位置", es: "Abrir ubicación del archivo", de: "Dateispeicherort öffnen", fr: "Ouvrir l’emplacement du fichier", tr: "Dosya konumunu aç", tw: "開啟檔案位置", uk: "Розташування файлу"), Mark::Glyph("\u{E838}")); }
     // a Store app is removed here; an installed program's own uninstaller is found in Settings, as from Windows' Start (a
     // loose exe has none)
     let store = uninstall::removable(path);
     let windows = std::env::var("SystemRoot").unwrap_or_default().to_lowercase();
-    if store || !exe.is_empty() && has_shortcut(path) && !exe.starts_with(&windows) {
-        m.line();
-        m.add(5, uninstall::label(), Mark::Glyph("\u{E74D}"));
-    }
-    let mut pt = POINT { x, y };
-    ClientToScreen(hw, &mut pt);
-    i18n::style::menus();
-    let cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hw, null());
+    let uninstallable = store || !exe.is_empty() && has_shortcut(path) && !exe.starts_with(&windows);
+    let (holdable, pin) = on_bar(path, &exe);
+    if holdable || uninstallable { m.line(); }
+    if holdable { m.add(8, bar_pin_label(pin.is_some()), Mark::Glyph(if pin.is_some() { "\u{E77A}" } else { "\u{E718}" })); }
+    if uninstallable { m.add(5, uninstall::label(), Mark::Glyph("\u{E74D}")); }
+    let cmd = m.track(hw, x, y);
     drop(m);
+    if place.is_some_and(|p| p.run(hw, cmd)) { return; } // stay open, the tile just moved
     match cmd {
-        1 => {
-            // by path: the app list may have been reloaded while the menu was open, so the old index can be another app
-            let at = app_idx.and_then(|_| lock_apps().iter().position(|a| a.path_str.eq_ignore_ascii_case(path)));
-            if let Some(ai) = at {
-                run_act(Act::Fav(ai), zeroed(), 0); // opens it and closes Start
-            } else {
-                launch_path(path);
-                close();
-            }
-            return;
-        }
         2 => {
             if let Some(admin) = admin { admin.launch(); }
             return;
@@ -187,6 +186,7 @@ pub(super) unsafe fn app_menu_path_inner(hw: HWND, path: &str, app_idx: Option<u
         }
         4 => {
             start_toggle(path);
+            settle_open_group(hw);
             return; // stay open, the list just changed
         }
         6 => {
@@ -198,17 +198,6 @@ pub(super) unsafe fn app_menu_path_inner(hw: HWND, path: &str, app_idx: Option<u
             close();
             if store { uninstall::ask(path); } else { open(&wide("ms-settings:appsfeatures")); }
             return;
-        }
-        7 => {
-            let mut layout = lock_pins();
-            // by path again: the pins may have changed while the menu was open
-            if let Some(i) = layout.items.iter().position(|i| matches!(i, crate::start_pins::StartItem::App(p) if same_start_app(p, path))) {
-                layout.reorder_top(i, 0);
-                save_pins(&layout);
-            }
-            drop(layout);
-            InvalidateRect(hw, null(), 0);
-            return; // stay open, the tile just moved
         }
         8 => {
             match on_bar(path, &exe).1 {
@@ -223,7 +212,7 @@ pub(super) unsafe fn app_menu_path_inner(hw: HWND, path: &str, app_idx: Option<u
             return; // stay open: the bar shows what changed
         }
         id => {
-            let Some(it) = (id as usize).checked_sub(JUMP).and_then(|i| jumps.get(i)) else { return };
+            let Some(it) = id.checked_sub(JUMP).and_then(|i| jumps.get(i)) else { return };
             AllowSetForegroundWindow(u32::MAX); // ASFW_ANY: the window it opens may come to the front
             if it.args.trim().is_empty() {
                 open(&wide(&it.target));

@@ -95,8 +95,8 @@ pub(in crate::fly) unsafe fn finish_pin_drag(hw: HWND, d: PinDrag, x: i32, y: i3
             if member_count == 0 {
                 return;
             }
-            let vis_rows = group_visible_rows(h, member_count);
-            let card = group_card_rect(w, h, member_count);
+            let vis_rows = group_visible_rows(h);
+            let card = group_card_rect(w, h);
             if pt_in_rect(card, x, y) {
                 let mut to = None;
                 for j in 0..member_count {

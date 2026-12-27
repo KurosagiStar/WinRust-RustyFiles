@@ -242,8 +242,8 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
                 }
                 if !crate::mac() && QUERY.with_borrow(|q| q.is_empty()) {
                     if let Some((og, _, members)) = open_group_snapshot() {
-                        let vis_rows = group_visible_rows(h, members.len());
-                        let card = group_card_rect(w, h, members.len());
+                        let vis_rows = group_visible_rows(h);
+                        let card = group_card_rect(w, h);
                         v.push((r(0, 0, w, h), Act::PinGroupBackdrop));
                         v.push((card, Act::PinGroupCard));
                         v.push((group_title_rect(card), Act::PinGroupTitle));
@@ -262,8 +262,8 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
             // Win7: the open group card lies over the two columns, so its hit rects come last (act_at searches backwards).
             if crate::start_win7() && QUERY.with_borrow(|q| q.is_empty()) {
                 if let Some((og, _, members)) = open_group_snapshot() {
-                    let vis_rows = group_visible_rows(h, members.len());
-                    let card = group_card_rect(w, h, members.len());
+                    let vis_rows = group_visible_rows(h);
+                    let card = group_card_rect(w, h);
                     v.push((r(0, 0, w, h), Act::PinGroupBackdrop));
                     v.push((card, Act::PinGroupCard));
                     v.push((group_title_rect(card), Act::PinGroupTitle));

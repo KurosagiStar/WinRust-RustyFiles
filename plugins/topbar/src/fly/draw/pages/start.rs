@@ -4,7 +4,7 @@ use super::*;
 use super::start_tiles::{band, draw_head_switch, TILE_ICON, TILE_ICON_Y, tile_name, subtle_hover, accent_argb, draw_stack_on_outline, draw_pin_tile, draw_drag_ghost, draw_power_menu, draw_start_footer};
 
 #[allow(clippy::too_many_arguments)]
-pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32, f_txt: HFONT, f_small: HFONT, f_glyph: HFONT, f_semi: HFONT, f_title: HFONT, f_label: HFONT) {
+pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32, f_txt: HFONT, f_small: HFONT, f_glyph: HFONT, f_semi: HFONT, f_label: HFONT) {
     let card = card();
     let px = icon_px();
     let over = OVER.get();
@@ -181,7 +181,7 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
     draw_power_menu(dc, w, h, f_glyph, f_txt, over);
 
     if q.is_empty() {
-        paint_open_group(dc, w, h, &apps, card, f_small, f_txt, f_title, active_drag);
+        paint_open_group(dc, w, h, &apps, card, f_small, f_txt, active_drag);
         if let Some(d) = active_drag {
             draw_drag_ghost(dc, d, &pin_items, &apps, card, f_small, f_txt);
         }
@@ -189,15 +189,16 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(in crate::fly::draw) unsafe fn paint_open_group(dc: HDC, w: i32, h: i32, apps: &[AppEntry], card: u32, f_small: HFONT, f_txt: HFONT, f_title: HFONT, active_drag: Option<PinDrag>) {
+pub(in crate::fly::draw) unsafe fn paint_open_group(dc: HDC, w: i32, h: i32, apps: &[AppEntry], card: u32, f_small: HFONT, f_txt: HFONT, active_drag: Option<PinDrag>) {
     let Some((og, gname, members)) = open_group_snapshot() else { return };
     let over = OVER.get();
     let drag_on = active_drag.is_some();
     let now = std::time::Instant::now();
     winrust_common::dwrite::flush_text_frame(); // the card covers the labels under it
-    fill_alpha(dc, r(1, 1, w - 1, h - 1), (if style().light() { 70 } else { 145 }) << 24, sc(16));
-    let target = group_card_rect(w, h, members.len());
-    surface(dc, target, card, sc(16));
+    let target = group_card_rect(w, h);
+    surface(dc, target, mix(card, pal().text, 0.03), sc(8));
+    let card = mix(card, pal().text, 0.03);
+    let f_title = group_title_font();
     let saved = SaveDC(dc);
     let clip = inset(target, sc(2));
     IntersectClipRect(dc, clip.left, clip.top, clip.right, clip.bottom);
@@ -247,9 +248,8 @@ pub(in crate::fly::draw) unsafe fn paint_open_group(dc: HDC, w: i32, h: i32, app
         SelectObject(dc, f_title);
         text(dc, &gname, title_rc, pal().text, DT_CENTER);
     }
-    fill(dc, RECT { left: target.left + sc(16), top: target.top + sc(45), right: target.right - sc(16), bottom: target.top + sc(46) }, mix(card, pal().text, 0.08), 0);
 
-    let vis_rows = group_visible_rows(h, members.len());
+    let vis_rows = group_visible_rows(h);
     let total_rows = members.len().div_ceil(GROUP_COLS).max(1);
     for (j, mpath) in members.iter().enumerate() {
         let Some(mrc) = group_member_rect(target, j, og.scroll_row, vis_rows) else { continue };
@@ -280,4 +280,5 @@ pub(in crate::fly::draw) unsafe fn paint_open_group(dc: HDC, w: i32, h: i32, app
     }
 
     RestoreDC(dc, saved);
+    DeleteObject(f_title);
 }
