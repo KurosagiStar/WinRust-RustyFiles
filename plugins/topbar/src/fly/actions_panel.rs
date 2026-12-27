@@ -153,6 +153,7 @@ pub(super) unsafe fn run_panel_act(a: Act, rect: RECT, x: i32) {
             clamp_start_scroll(size(Kind::Start).0);
             OVER.set(None);
         }
+        Act::Letter(c) => go_letter(c),
         Act::StartEdit => {
             close();
             crate::settings::start_settings();

@@ -12,7 +12,7 @@ pub(super) const SECTION_GAP: i32 = 8;
 /// Tiles across, the margin beside them, and the one beside the list's rows (their icons stand under the headings).
 pub(super) const PIN_COLS: usize = 8;
 pub(super) const GRID_X: i32 = 32;
-const ROW_X: i32 = 51;
+pub(super) const ROW_X: i32 = 51;
 pub(super) const GROUP_COLS: usize = 4;
 pub(super) const GROUP_CARD_W: i32 = 448;
 pub(super) const GROUP_TITLE_H: i32 = 92;
@@ -100,18 +100,18 @@ pub(super) fn lock_open_group() -> std::sync::MutexGuard<'static, String> {
 
 pub(super) fn default_group_name() -> &'static str {
     t!(
-        "Новая группа",
-        "New group", ar: "مجموعة جديدة",
-        ja: "新しいグループ",
-        pt: "Novo grupo",
-        zh: "新建分组",
-        cs: "Nová skupina",
-        es: "Nuevo grupo",
-        de: "Neue Gruppe",
-        fr: "Nouveau groupe",
-        tr: "Yeni grup",
-        tw: "新群組",
-        ko: "새 그룹", uk: "Нова група"
+        "Новая папка",
+        "New folder", ar: "مجلد جديد",
+        ja: "新しいフォルダー",
+        pt: "Nova pasta",
+        zh: "新建文件夹",
+        cs: "Nová složka",
+        es: "Nueva carpeta",
+        de: "Neuer Ordner",
+        fr: "Nouveau dossier",
+        tr: "Yeni klasör",
+        tw: "新增資料夾",
+        ko: "새 폴더", uk: "Нова папка"
     )
 }
 
@@ -139,9 +139,12 @@ mod drag;
 mod drag_drop;
 mod group;
 mod layout;
+mod letters;
 mod nav;
 mod rename;
 
+pub(in crate::fly) use letters::{INDEX, close_letters, go_letter, letter_rects, letters_open, paint_letters};
+use layout::{all_heading, start_vp_h};
 pub(in crate::fly) use layout::{visible_pin_count, clamp_start_scroll, clip_to_vp, edit_rect, head_rects, max_scroll_y, start_layout, start_node_rect, start_vp_bottom};
 pub(in crate::fly) use nav::{activate_start_sel, app_name_for_path, launch_path, move_start_sel, open_pin_group_at};
 pub(in crate::fly) use group::{group_title_font, settle_open_group, activate_pin_group_sel, char_byte_idx, close_pin_group, end_group_rename_drag, group_card_rect, group_member_rect, group_title_rect, group_visible_rows, move_pin_group_sel, open_group_snapshot, reset_caret_timer, scroll_pin_group};

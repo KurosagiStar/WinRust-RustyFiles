@@ -192,6 +192,7 @@ impl QuickState {
 pub(super) unsafe fn query_changed(hw: HWND) {
     close_pin_group(hw, false);
     POWER_MENU.set(false);
+    close_letters();
     cancel_pin_drag(true);
     QUERY_GEN.set(QUERY_GEN.get().wrapping_add(1));
     SCROLL.set(0);

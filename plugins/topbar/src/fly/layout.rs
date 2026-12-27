@@ -213,9 +213,11 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
                                 nodes_v.push((rc, Act::App(idx)));
                             }
                         }
-                        StartNode::SectionHeader { .. } | StartNode::LetterHeader { .. } => {}
+                        StartNode::LetterHeader { top, .. } => nodes_v.extend(clip_to_vp(start_node_rect(ROW_X, top + 8, w - ROW_X, top + 48, sy)).map(|rc| (rc, Act::Letter(INDEX)))),
+                        StartNode::SectionHeader { .. } => {}
                     }
                 }
+                if letters_open() { nodes_v = letter_rects(&layout, w); }
                 nodes_v.extend(head_rects(&layout, w).into_iter().map(|(rc, pins)| (rc, Act::StartView(pins))));
                 nodes_v
             };

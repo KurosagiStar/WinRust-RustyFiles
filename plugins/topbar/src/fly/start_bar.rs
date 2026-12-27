@@ -48,12 +48,12 @@ unsafe fn go(hw: HWND, to: i32) {
 
 /// Where a press scrolls; None when everything fits.
 pub(super) fn strip() -> Option<RECT> {
-    bar().map(|(b, right)| RECT { left: sc(right - STRIP_W), top: b.top, right: sc(right), bottom: b.top + b.len })
+    bar().filter(|_| !letters_open()).map(|(b, right)| RECT { left: sc(right - STRIP_W), top: b.top, right: sc(right), bottom: b.top + b.len })
 }
 
 /// The thumb: thin at rest, wider while it is pointed at or held.
 pub(super) unsafe fn paint(dc: HDC) {
-    let Some((b, right)) = bar() else { return };
+    let Some((b, right)) = bar().filter(|_| !letters_open()) else { return };
     let Some((top, bottom)) = b.thumb(scroll()) else { return };
     let (held, lit) = (GRAB.get().is_some(), OVER.get() == Some(Act::StartScroll));
     let w = sc(if held || lit { 8 } else { 4 });

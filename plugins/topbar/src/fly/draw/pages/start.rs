@@ -57,7 +57,8 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
     // as in Windows, what Enter opens is marked once an arrow key or a search asks for it
     let show_sel = OPEN_PIN_GROUP.get().is_none() && (CHOSEN.get() || !q.is_empty());
     let now = std::time::Instant::now();
-    for node in &layout.nodes {
+    let nodes: &[StartNode] = if letters_open() { paint_letters(dc, &layout, w, f_semi, f_txt, over); &[] } else { &layout.nodes };
+    for node in nodes {
         match node {
             StartNode::SectionHeader { text: heading, top, .. } => {
                 let rc = start_node_rect(64, *top + 23, w - 252, *top + 55, sy);
@@ -70,6 +71,12 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
             StartNode::LetterHeader { label, top, bottom } => {
                 let rc = start_node_rect(64, *top + 4, w - 64, *bottom, sy);
                 if RectVisible(dc, &rc) != 0 {
+                    // every heading is the same button: only the one under the pointer lights up
+                    let mut at: POINT = zeroed();
+                    GetCursorPos(&mut at);
+                    ScreenToClient(FH.get(), &mut at);
+                    let row = start_node_rect(ROW_X, *top + 8, w - ROW_X, *top + 48, sy);
+                    if hot(Act::Letter(INDEX)) && at.y >= row.top && at.y < row.bottom { fill(dc, row, hov, sc(4)); }
                     SelectObject(dc, f_label);
                     text(dc, label, rc, pal().text, DT_LEFT);
                     SelectObject(dc, f_txt);

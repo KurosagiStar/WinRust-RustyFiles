@@ -223,7 +223,7 @@ pub(super) unsafe fn on_mouse(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kin
             let delta = (wp >> 16) as i16;
             if k == Kind::Cal {
                 if !cal_wheel::month_wheel(hw, POINT { x, y }, wp) { wheel_notes(hw, POINT { x, y }, delta); }
-            } else if k == Kind::Start {
+            } else if k == Kind::Start && !letters_open() {
                 wheel_start(hw, delta);
             }
         }

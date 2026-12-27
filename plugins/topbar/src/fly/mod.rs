@@ -153,8 +153,8 @@ enum Act {
     StartView(bool), // the switches beside Start's headings: true more or fewer pins, false list or grid
     StartEdit,   // the pencil at the top of Start's list: its settings
     PowerMenuClose, // Win7 Start: a click beside the open power menu closes it
-    PowerGo(u8), // the question that follows a power button: yes
-    PowerNo,     // ...and no
+    PowerGo(u8), PowerNo, // the question that follows a power button: yes and no
+    Letter(char), // the index over Start's list: a letter of it, or INDEX to open and close it
     Media(u8),  // quick settings' player: 0 previous, 1 play / pause, 2 next
     Keyboard,   // the on-screen keyboard button in the Start search field
     Store,      // the mod store banner, always at the top of Start

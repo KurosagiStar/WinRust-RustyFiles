@@ -32,6 +32,18 @@ fn read_links(entries: &[&[u16]], next: &std::sync::atomic::AtomicUsize) -> Vec<
     links
 }
 
+/// The name Windows shows for a file or folder whose folder translates it: "Accessibility" is "Accesibilidad" on a Spanish PC.
+fn shown_name(path: &std::path::Path, ini: &std::path::Path) -> Option<String> {
+    use windows_sys::Win32::UI::Shell::{SHFILEINFOW, SHGFI_DISPLAYNAME, SHGetFileInfoW};
+    if !ini.join("desktop.ini").is_file() { return None; }
+    unsafe {
+        let mut info: SHFILEINFOW = zeroed();
+        let got = SHGetFileInfoW(wide(&path.to_string_lossy()).as_ptr(), 0, &mut info, size_of::<SHFILEINFOW>() as u32, SHGFI_DISPLAYNAME);
+        let name = wstr(&info.szDisplayName);
+        (got != 0 && !name.is_empty()).then_some(name)
+    }
+}
+
 /// Background: collects the Start menu shortcuts and precomputes search keys.
 pub fn load_apps() {
     if APPS_LOADING.swap(true, Acquire) {
@@ -45,7 +57,8 @@ pub fn load_apps() {
             } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("lnk") || x.eq_ignore_ascii_case("appref-ms")) {
                 // .appref-ms: a ClickOnce app's Start entry (it has no .lnk, and the Apps folder ids below skip it)
                 let name = p.file_stem().unwrap_or_default().to_string_lossy().to_string();
-                let entry = AppEntry::new(winrust_common::tables::start_name(&name).to_owned(), wide(&p.to_string_lossy()), false);
+                let shown = shown_name(&p, dir).filter(|s| *s != name && !s.to_lowercase().ends_with(".lnk")).unwrap_or_else(|| winrust_common::tables::start_name(&name).to_owned());
+                let entry = AppEntry::new(shown, wide(&p.to_string_lossy()), false);
                 if !winrust_common::apps::is_uninstall_entry(&entry.lower) {
                     // On Windows the directory enumeration already returned these timestamps.
                     if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("lnk"))
@@ -60,6 +73,7 @@ pub fn load_apps() {
     let folder_worker = std::thread::Builder::new().spawn(catalog);
     let mut born = std::collections::HashMap::new();
     let mut v = Vec::new();
+    let _com = Apartment::new(); // the shell gives the translated names
     for (var, sub) in [("ProgramData", r"Microsoft\Windows\Start Menu\Programs"), ("APPDATA", r"Microsoft\Windows\Start Menu\Programs")] {
         if let Some(b) = std::env::var_os(var) {
             walk(&PathBuf::from(b).join(sub), 0, &mut v, &mut born);
@@ -164,7 +178,9 @@ pub fn load_apps() {
             } else {
                 a.path_str.to_lowercase()
             };
-            match shown_like_windows(a.group.as_deref(), &a.name, &target, &windir, shortcut) {
+            // by the file's own name: the one shown is translated
+            let name = if shortcut { std::path::Path::new(&a.path_str).file_stem().unwrap_or_default().to_string_lossy() } else { a.name.as_str().into() };
+            match shown_like_windows(a.group.as_deref(), &name, &target, &windir, shortcut) {
                 Shown::No => false,
                 Shown::Tool => { a.group = Some(windows_tools().to_string()); true }
                 Shown::App => true,
@@ -175,9 +191,17 @@ pub fn load_apps() {
     v.sort_unstable_by(|a, b| a.lower.cmp(&b.lower));
     v.dedup_by(|a, b| a.lower == b.lower);
     // a row for every Start menu folder with several apps in it (#273): "group:<folder>" opens and closes it
-    let mut count = std::collections::BTreeMap::<String, u32>::new();
-    v.iter().filter_map(|a| a.group.clone()).for_each(|g| *count.entry(g).or_default() += 1);
-    v.extend(count.into_iter().filter(|c| c.1 > 1).map(|(g, _)| { let id = wide(&format!("{GROUP}{g}")); AppEntry::new(g, id, false) }));
+    let mut count = std::collections::BTreeMap::<String, (u32, Option<String>)>::new();
+    for a in &v {
+        let Some(g) = &a.group else { continue };
+        let c = count.entry(g.clone()).or_default();
+        c.0 += 1;
+        if c.1.is_none() && let Some((root, _)) = a.path_str.split_once(&format!(r"\Programs\{g}\")) {
+            let dir = PathBuf::from(format!(r"{root}\Programs\{g}"));
+            c.1 = shown_name(&dir, &dir);
+        }
+    }
+    v.extend(count.into_iter().filter(|(_, c)| c.0 > 1).map(|(g, (_, shown))| { let id = wide(&format!("{GROUP}{g}")); AppEntry::new(shown.unwrap_or(g), id, false) }));
     v.sort_unstable_by(|a, b| a.lower.cmp(&b.lower));
     // Pre-warm every app icon so opening Start and scrolling down shows icons at once: warming only the first
     // screenful left the rows below it iconless until the worker caught up (a screenshot taken right after

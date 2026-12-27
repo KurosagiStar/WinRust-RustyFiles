@@ -76,6 +76,11 @@ fn an_emoji_is_typed_in_two_halves() {
 
 pub(super) unsafe fn on_key(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kind) -> LRESULT {
     match msg {
+        // the letters lie over the list: these keys leave them before they move or open anything behind
+        WM_KEYDOWN if k == Kind::Start && matches!(wp as u16, VK_ESCAPE | VK_RETURN | VK_UP | VK_DOWN | VK_LEFT | VK_RIGHT) && close_letters() => {
+            InvalidateRect(hw, null(), 0);
+            return 0;
+        }
         WM_KEYDOWN if wp as u16 == VK_ESCAPE => {
             if k == Kind::Quick && tile_pick::editing() {
                 tile_pick::set_editing(false); // out of the choice first, the panel stays

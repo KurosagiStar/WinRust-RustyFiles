@@ -53,6 +53,10 @@ pub(super) fn recent_horizontal(cur: usize, first: usize, size: usize, right: bo
     if right { (cur + 1).min(first + size - 1) } else { cur.saturating_sub(1).max(first) }
 }
 
+pub(super) fn all_heading() -> &'static str {
+    t!("Все", "All", ar: "الكل", ja: "すべて", pt: "Todos", zh: "全部", cs: "Vše", es: "Todo", de: "Alle", fr: "Tout", tr: "Tümü", tw: "全部", ko: "모두", uk: "Усі")
+}
+
 /// Unified vertical layout for Start's single scrollable page in logical px relative to `list_y()`.
 pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
     let query_empty = QUERY.with_borrow(|q| q.is_empty());
@@ -126,20 +130,7 @@ pub(in crate::fly) fn start_layout(w: i32) -> StartLayout {
 
     if query_empty && app_count > recent_count {
         nodes.push(StartNode::SectionHeader {
-            text: t!(
-                "Все",
-                "All", ar: "الكل",
-                ja: "すべて",
-                pt: "Todos",
-                zh: "全部",
-                cs: "Vše",
-                es: "Todo",
-                de: "Alle",
-                fr: "Tout",
-                tr: "Tümü",
-                tw: "全部",
-                ko: "모두", uk: "Усі"
-            ),
+            text: all_heading(),
             top: y,
         });
         y += START_HEADER_H;
@@ -207,12 +198,12 @@ pub(in crate::fly) fn clip_to_vp(rc: RECT) -> Option<RECT> {
 /// The pencil, at the right of the first heading: gone while a search is typed or that heading is scrolled away.
 pub(in crate::fly) fn edit_rect(w: i32) -> Option<RECT> {
     let rc = start_node_rect(w - 56, 23, w - 24, 55, SCROLL_Y.get());
-    (QUERY.with_borrow(|q| q.is_empty()) && rc.top >= sc(list_y())).then_some(rc)
+    (QUERY.with_borrow(|q| q.is_empty()) && !letters_open() && rc.top >= sc(list_y())).then_some(rc)
 }
 
 /// The switches at the right of the headings: (place, true for more or fewer pins and false for list or grid).
 pub(in crate::fly) fn head_rects(layout: &StartLayout, w: i32) -> Vec<(RECT, bool)> {
-    if QUERY.with_borrow(|q| !q.is_empty()) { return vec![]; }
+    if letters_open() || QUERY.with_borrow(|q| !q.is_empty()) { return vec![]; }
     let tops: Vec<i32> = layout.nodes.iter().filter_map(|n| if let StartNode::SectionHeader { top, .. } = n { Some(*top) } else { None }).collect();
     let at = |top: Option<&i32>, pins| top.and_then(|t| clip_to_vp(start_node_rect(w - 252, t + 23, w - 58, t + 55, SCROLL_Y.get()))).map(|rc| (rc, pins));
     let fold = layout.pin_count > 0 && lock_pins().items.len() > PINS_FOLDED;

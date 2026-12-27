@@ -45,6 +45,7 @@ fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: b
         NOTE.set(String::new());
         CONFIRM.set(-1);
         POWER_MENU.set(false);
+        close_letters();
         OVER.set(None);
         if k == Kind::Cal {
             let t = display_now();
