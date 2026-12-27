@@ -99,15 +99,17 @@ fn off_marker() -> PathBuf {
 }
 
 pub(crate) fn enabled() -> bool {
-    !off_marker().exists()
+    i18n::style::windows_all_displays().unwrap_or_else(|| !off_marker().exists()) // Windows' own switch first
 }
 
 pub(crate) fn set_enabled(on: bool) {
     let _ = if on { std::fs::remove_file(off_marker()) } else { std::fs::write(off_marker(), "1") };
-    if !on {
-        for &t in unsafe { tray() }.iter().skip(1).filter(|&&t| !unsafe { hidden_at(t) || on_bar_monitor(t) }) {
-            unsafe { give_back(t, OLD_STATE.get()) }; // our bars go: explorer's own come back on those monitors (not on a display without a taskbar, nor under the main bar)
-        }
+    if !on { give_back_others(); }
+}
+
+fn give_back_others() {
+    for &t in unsafe { tray() }.iter().skip(1).filter(|&&t| !unsafe { hidden_at(t) || on_bar_monitor(t) }) {
+        unsafe { give_back(t, OLD_STATE.get()) }; // our bars go: explorer's own come back on those monitors (not on a display without a taskbar, nor under the main bar)
     }
 }
 
@@ -119,7 +121,7 @@ pub(crate) fn follow_settings() -> bool {
     let now = u32::from(on) | u32::from(power_shown()) << 1;
     let old = LAST.swap(now, Relaxed);
     if !on && old & 1 != 0 {
-        set_enabled(false);
+        give_back_others();
     }
     old != now
 }

@@ -150,13 +150,14 @@ pub(super) unsafe fn run_panel_act(a: Act, rect: RECT, x: i32) {
         Act::StartView(pins) => {
             let o = if pins { crate::Opt::PinsFolded } else { crate::Opt::StartGrid };
             crate::set_opt(o, (crate::opt(o) == 0) as u32);
+            i18n::style::set_windows_option(crate::OPTS[o as usize].1, crate::opt(o));
             clamp_start_scroll(size(Kind::Start).0);
             OVER.set(None);
         }
         Act::Letter(c) => go_letter(c),
         Act::StartEdit => {
             close();
-            crate::settings::start_settings();
+            crate::shared::spawn(|| winrust_common::settings::open_native("ms-settings:personalization-start"));
         }
         Act::UserMenu => {
             close_pin_group(FH.get(), true);

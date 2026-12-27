@@ -11,6 +11,8 @@ pub enum Item {
     SideBySide,
     ShowDesktop,
     TaskMgr,
+    TaskbarSettings,
+    AutoHide,
     Lock,
     BarSettings,
     QuickSettings,
@@ -34,13 +36,14 @@ pub enum Entry {
 use Item::*;
 
 /// The catalog in its default order: Windows 10 items first, then WinRust items.
-pub const CATALOG: [Item; 16] = [
-    Cascade, Stacked, SideBySide, ShowDesktop, TaskMgr, Lock, BarSettings, QuickSettings,
+pub const CATALOG: [Item; 18] = [
+    Cascade, Stacked, SideBySide, ShowDesktop, TaskMgr, TaskbarSettings, AutoHide, Lock, BarSettings, QuickSettings,
     WinSettings, Personalization, DiskCleaner, Hardware, Opacity, Oxid, Purge, CloseBar,
 ];
 
-/// Not on the menu until the user adds them in "Bar menu" (the window arrangers take their "Undo" row with them).
-pub const OFF: [Item; 6] = [Cascade, Stacked, SideBySide, ShowDesktop, Lock, Opacity];
+/// Not on the menu unless the saved order names them: the menu is Windows 11's two rows, what Windows cannot
+/// switch while our bar covers its taskbar, and the way back.
+pub const OFF: [Item; 14] = [Cascade, Stacked, SideBySide, ShowDesktop, Lock, BarSettings, QuickSettings, WinSettings, Personalization, DiskCleaner, Hardware, Opacity, Oxid, Purge];
 
 /// Stable key stored in `topbar-barmenu.txt`.
 pub fn key(i: Item) -> &'static str {
@@ -51,6 +54,8 @@ pub fn key(i: Item) -> &'static str {
         ShowDesktop => "showdesk",
         TaskMgr => "taskmgr",
         Lock => "lock",
+        TaskbarSettings => "taskbar",
+        AutoHide => "autohide",
         BarSettings => "bars",
         QuickSettings => "quicksettings",
         WinSettings => "winset",
@@ -77,6 +82,8 @@ pub fn label(i: Item, op: u8) -> String {
         ShowDesktop => t!("Показать рабочий стол", "Show the desktop", ar: "إظهار سطح المكتب", ja: "デスクトップの表示", pt: "Mostrar a área de trabalho", zh: "显示桌面", es: "Mostrar el escritorio", de: "Desktop anzeigen", fr: "Afficher le Bureau", tr: "Masaüstünü göster", tw: "顯示桌面", ko: "바탕 화면 보이기", uk: "Показати робочий стіл").to_string(),
         TaskMgr => t!("Диспетчер задач", "Task Manager", ar: "إدارة المهام", ja: "タスク マネージャー", pt: "Gerenciador de Tarefas", zh: "任务管理器", es: "Administrador de tareas", de: "Task-Manager", fr: "Gestionnaire des tâches", tr: "Görev Yöneticisi", tw: "工作管理員", uk: "Диспетчер завдань").to_string(),
         Lock => t!("Заблокировать панель", "Lock the taskbar", ar: "قفل شريط المهام", ja: "タスク バーをロック", pt: "Bloquear a barra de tarefas", zh: "锁定任务栏", es: "Bloquear la barra de tareas", de: "Taskleiste fixieren", fr: "Verrouiller la barre des tâches", tr: "Görev çubuğunu kilitle", tw: "鎖定工作列", ko: "작업 표시줄 잠금", uk: "Заблокувати панель").to_string(),
+        TaskbarSettings => t!("Параметры панели задач", "Taskbar settings", ar: "إعدادات شريط المهام", ja: "タスク バーの設定", pt: "Configurações da barra de tarefas", zh: "任务栏设置", es: "Configuración de la barra de tareas", de: "Taskleisteneinstellungen", fr: "Paramètres de la barre des tâches", tr: "Görev çubuğu ayarları", tw: "工作列設定", ko: "작업 표시줄 설정", uk: "Параметри панелі завдань").to_string(),
+        AutoHide => t!("Автоматически скрывать панель", "Automatically hide the taskbar", ar: "إخفاء شريط المهام تلقائيًا", ja: "タスク バーを自動的に隠す", pt: "Ocultar automaticamente a barra de tarefas", zh: "自动隐藏任务栏", es: "Ocultar automáticamente la barra", de: "Taskleiste automatisch ausblenden", fr: "Masquer automatiquement la barre", tr: "Görev çubuğunu otomatik gizle", tw: "自動隱藏工作列", ko: "작업 표시줄 자동 숨기기", uk: "Автоматично ховати панель").to_string(),
         BarSettings => t!("Настройки панели", "Bar settings", ar: "إعدادات الشريط", ja: "バーの設定", pt: "Configurações da barra", zh: "任务栏设置", es: "Configuración de la barra", de: "Leisteneinstellungen", fr: "Paramètres de la barre", tr: "Çubuk ayarları", tw: "工作列設定", ko: "작업 표시줄 설정", uk: "Налаштування панелі").to_string(),
         QuickSettings => t!("Быстрые параметры", "Quick settings", ar: "الإعدادات السريعة", zh: "快速设置", tw: "快速設定", es: "Configuración rápida", ja: "クイック設定", pt: "Configurações rápidas", uk: "Швидкі параметри", fr: "Paramètres rapides", de: "Schnelleinstellungen", tr: "Hızlı ayarlar").to_string(),
         WinSettings => t!("Параметры Windows", "Windows Settings", ar: "إعدادات Windows", ja: "Windows の設定", pt: "Configurações do Windows", zh: "Windows 设置", es: "Configuración de Windows", de: "Windows-Einstellungen", fr: "Paramètres Windows", tr: "Windows Ayarları", tw: "Windows 設定", uk: "Параметри Windows").to_string(),
@@ -90,11 +97,11 @@ pub fn label(i: Item, op: u8) -> String {
     }
 }
 
-/// Default Windows 10-like menu order with section breaks.
+/// The default menu, like Windows 11's, with ours under a break.
 pub fn default_order() -> Vec<Entry> {
     let mut v = Vec::new();
     for i in CATALOG {
-        if matches!(i, Lock | BarSettings | Purge | CloseBar) && v.last() != Some(&Entry::Divider) { v.push(Entry::Divider); }
+        if matches!(i, Lock | CloseBar) && v.last() != Some(&Entry::Divider) { v.push(Entry::Divider); }
         if !OFF.contains(&i) { v.push(Entry::Item(i)); }
     }
     v

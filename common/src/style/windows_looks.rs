@@ -56,7 +56,7 @@ struct Selection {
 
 impl Selection {
     fn read() -> Self {
-        let pair = if std::env::var_os("WINRUST_STYLE").is_some() {
+        let pair = if super::native() || std::env::var_os("WINRUST_STYLE").is_some() {
             None // a process's existing preview override takes priority
         } else {
             let names = windows_looks();
@@ -86,6 +86,9 @@ fn find_pair(names: &WindowsLooks, themes: &[Theme]) -> Option<[Look; 2]> {
 }
 
 pub(super) fn windows_is_light() -> bool {
+    if let Some(v) = super::fresh::read_windows("SystemUsesLightTheme").filter(|_| super::native()) {
+        return v != 0; // the taskbar and Start go by Windows' mode, not by the apps'
+    }
     crate::reg::get_dword(r"HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme").unwrap_or(1) != 0
 }
 

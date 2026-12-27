@@ -61,7 +61,7 @@ pub(crate) fn broadcast_theme_change() {
 /// Updates `SystemUsesLightTheme` when `topbar`'s light/dark background changes, leaving
 /// `AppsUseLightTheme` untouched. Saves the pre-topbar value once so exit/`--restore` can revert it.
 pub(crate) fn sync() {
-    if i18n::style::high_contrast() {
+    if i18n::style::native() || i18n::style::high_contrast() {
         return;
     }
     let light = is_light_bg(pal().bg);

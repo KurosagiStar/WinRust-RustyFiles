@@ -66,7 +66,7 @@ Done in `topbar`; the Oxid and Windows 7 Starts keep their own layouts.
 - **Button:** Windows 11's four panes in their own blue, whatever the accent (`paint/logo.rs`).
 - Measured on Windows 11's own Start: `832 x 864`, 64 px darker strips behind the search field and the foot, tiles 32 px and headings and list icons 64 px from the edge; pinned (8 columns of 96 x 84 tiles as in Windows 11: 32 px icon 12 px down, two-line name from 48 px, groups open over the page), recent, all apps, in one scroll.
 - **Foot** (`foot_rects`): user, up to six places from `START_LINKS` (`topbar-start-places.txt`), the mod store, one power button. Its menu, drawn in the panel, asks before restart, shut down and sign out; a right click has "Restart to…".
-- **Customise:** the pencil beside the first heading opens the bar settings at Start's section: recent, all apps (`topbar-no-start-all.txt`), list or grid, places, power entries. A recent app's menu takes it off the list.
+- **Customise:** no options window of our own. The bar follows Windows' settings within a second (`windows_option` in `common/src/style/fresh.rs`): light or dark, accent, transparency, Search, Task View, alignment, combining, bell, clock, monitors, and Start's folders, most used apps, list or grid, pins and power entries. The pencil opens Windows' Start page. Auto-hide is in the bar's right-click menu, as Windows cannot tell it while our bar covers its taskbar. The screenshot keys go to the Snipping Tool.
 - `%APPDATA%\topbar-start.txt` keeps its format.
 - "All" has a list or grid switch at its right; Pinned, past two rows, "Show less" / "Show more".
 - Not done: putting the places in another order; recent apps are off until switched on, as before.

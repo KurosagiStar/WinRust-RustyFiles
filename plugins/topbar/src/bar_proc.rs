@@ -272,7 +272,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
 unsafe fn reload_bar_opts(hwnd: HWND, hint: usize) {
     let rd = |f: &str| std::fs::read_to_string(options::appdata_file(f)).ok().and_then(|s| s.trim().parse::<u32>().ok());
     let raw = OPTS.map(|(_, f)| rd(f));
-    let mut next = std::array::from_fn::<u32, { OPTS.len() }, _>(|i| raw[i].unwrap_or_else(|| options::fresh(i)));
+    let mut next = std::array::from_fn::<u32, { OPTS.len() }, _>(|i| options::value(raw[i], i));
     next[Opt::IslandRest as usize] = raw[Opt::IslandRest as usize].or_else(|| raw[Opt::IslandSlim as usize].filter(|&v| v != 0).map(|_| 0)).or_else(|| raw[Opt::IslandKeepOpen as usize].filter(|&v| v != 0).map(|_| 2)).unwrap_or(0);
     next[Opt::Attention as usize] = attention::Mode::from_opt(next[Opt::Attention as usize]) as u32;
     let vals = options::opt_vals();
@@ -283,7 +283,8 @@ unsafe fn reload_bar_opts(hwnd: HWND, hint: usize) {
     if diff(Opt::Attention) { PostMessageW(hwnd, ATTENTION_CHANGED, 0, 0); }
     if diff(Opt::DimIdle) || diff(Opt::DimStrength) || diff(Opt::DimDelay) { PostMessageW(hwnd, DIM_CHANGED, 0, 0); }
     if diff(Opt::NoStartPins) { fly::pinned_page_option_changed(); }
-    if diff(Opt::NoStartSearch) || diff(Opt::NoStartPins) || diff(Opt::HideStartPower) || diff(Opt::NoStartAll) || diff(Opt::StartPlaces) { fly::preview_start_settings(); }
+    // hint 2: Windows' settings changed, Start does not come up to show it
+    if hint != 2 && (diff(Opt::NoStartSearch) || diff(Opt::NoStartPins) || diff(Opt::HideStartPower) || diff(Opt::NoStartAll) || diff(Opt::StartPlaces)) { fly::preview_start_settings(); }
     if diff(Opt::StartAll) { crate::shared::spawn(fly::load_apps); }
     if diff(Opt::StartRecent) && next[Opt::StartRecent as usize] == 0 { fly::clear_windows_recent(); }
     if diff(Opt::NoEmoji) && next[Opt::NoEmoji as usize] != 0 { emoji::close(); }

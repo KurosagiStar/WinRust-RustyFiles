@@ -2,7 +2,7 @@
 //! Programs re-read it within a second of a change and repaint at once on the broadcast `set_style` sends (`msg()`).
 use std::{
     io,
-    sync::atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering::Relaxed},
+    sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::Relaxed},
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{HWND_BROADCAST, PostMessageW, RegisterWindowMessageW};
 
@@ -31,7 +31,7 @@ pub use bar::{
     tiling_top, tray_all, try_set_align_left, try_set_autohide_mode, try_set_bar_opacity, try_set_bar_size,
     try_set_icon_size, try_set_side, try_set_start_left,
 };
-pub use fresh::{fresh_icon_size, fresh_opacity, fresh_option};
+pub use fresh::{fresh_icon_size, fresh_opacity, fresh_option, windows_all_displays, windows_choices, windows_option, set_windows_option, PLACES_DEFAULT};
 pub use corners::{CORNERS, Corners, corners, try_set_corners};
 pub use fonts::{
     custom_ui_font, icon_face, load_private_fonts, mac_face, sans_face, set_custom_ui_font,
@@ -163,6 +163,13 @@ impl Style {
     }
 }
 
+static NATIVE: AtomicBool = AtomicBool::new(false);
+
+/// This program looks as Windows is set to, light or dark, its accent and transparency, whatever look WinRust's files hold.
+pub fn follow_windows_only() { NATIVE.store(true, Relaxed); }
+
+pub fn native() -> bool { NATIVE.load(Relaxed) }
+
 static CUR: AtomicU8 = AtomicU8::new(u8::MAX); // index into ALL; MAX = not read yet
 static READ_AT: AtomicU64 = AtomicU64::new(0); // when the file was last read, ms since the epoch
 
@@ -189,7 +196,7 @@ pub fn reload() {
 fn reload_manual_style() {
     crate::reload_lang(); // the same broadcast also announces a language switch
     // WINRUST_STYLE overrides the file for this process only (to look at a style without switching every window)
-    let name = std::env::var("WINRUST_STYLE").ok().or_else(|| read_file("style.txt"));
+    let name = std::env::var("WINRUST_STYLE").ok().or_else(|| if native() { None } else { read_file("style.txt") });
     let name = name.unwrap_or_default();
     store(if name.trim().is_empty() { fresh_style() } else { Style::parse(&name) });
 }

@@ -224,17 +224,15 @@ pub fn context_menu(x: i32) {
     }
     for (i, sep) in crate::barmenu::shown(&crate::barmenu::order(), available) {
         let mut it = MItem::new(bar_menu_label(i, op));
-        if matches!(i, B::Lock) {
-            it = it.on(crate::arrange::locked());
-        }
+        if matches!(i, B::Lock) { it = it.on(crate::arrange::locked()); }
+        if matches!(i, B::AutoHide) { it = it.on(i18n::style::autohide()); }
         if sep {
             it = it.sep();
         }
         if crate::opt(Opt::NoMenuHints) == 0 {
             if matches!(i, B::WinSettings) {
                 // the shortcut that opens Windows' settings is configurable (rust-shortcuts): show the user's binding,
-                // "Win+I" only while it is untouched — the fixed menu on main did the same. Bar menu's own switch
-                // (Keyboard shortcuts in the menu) can keep the whole lot off the menu
+                // "Win+I" only while it is untouched
                 let k = i18n::shortcuts::get(i18n::shortcuts::Action::ShellOpenSettings);
                 it = if k.is_none() { it.hint(bar_menu_hint(i)) } else { it.hint(k.format()) };
             } else if !bar_menu_hint(i).is_empty() {
@@ -257,6 +255,11 @@ pub fn context_menu(x: i32) {
             // with rtaskmgr-win32 installed this is our task manager; a full path because explorer.exe does not search PATH
             Some(B::TaskMgr) => open(&wide(&format!(r"{}\System32\taskmgr.exe", std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())))),
             Some(B::Lock) => crate::arrange::set_locked(!crate::arrange::locked()),
+            Some(B::TaskbarSettings) => _ = crate::shared::spawn(|| winrust_common::settings::open_native("ms-settings:taskbar")),
+            Some(B::AutoHide) => {
+                i18n::style::set_autohide_mode(if i18n::style::autohide() { i18n::style::AutoHide::Off } else { i18n::style::AutoHide::Always });
+                crate::settings::relook(true);
+            }
             Some(B::BarSettings) => crate::open_bar_settings(),
             Some(B::QuickSettings) => crate::fly::toggle(crate::fly::Kind::Quick),
             Some(B::WinSettings) => open(&wide("ms-settings:")),

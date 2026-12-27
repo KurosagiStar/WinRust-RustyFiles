@@ -7,15 +7,6 @@ pub(crate) unsafe fn is_open() -> bool {
     !w.is_null() && IsWindow(w) != 0 && IsWindowVisible(w) != 0 && IsIconic(w) == 0
 }
 
-/// The settings, at the section with Start's options.
-pub(crate) unsafe fn start_settings() {
-    bar_settings();
-    if WIN.get().is_null() { return; }
-    SEC.set(3); FOCUS.set(None); SCROLL.set(0); ARMED.set(false);
-    refresh_page();
-    InvalidateRect(WIN.get(), null(), 0);
-}
-
 pub(crate) unsafe fn bar_settings() {
     let w = WIN.get();
     if !w.is_null() && IsWindow(w) != 0 {

@@ -44,6 +44,8 @@ mod tests {
         std::fs::create_dir_all(std::env::var_os("APPDATA").unwrap()).unwrap(); // the test's own profile
         set_power_shown(true); // off until chosen, the gear too
         set(Opt::NoGear, 0);
+        set(Opt::NoSearch, 0); // Windows' own choices on this PC
+        set(Opt::NoTaskView, 0);
         set(Opt::RecycleBin, 1);
         for e in EXTRA { set(e.1, 1); }
         set(Opt::NavigationIconPx, 24);

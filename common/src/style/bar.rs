@@ -18,9 +18,16 @@ pub enum AutoHide {
 
 static HIDE: CachedU8 = CachedU8::new("autohide.txt", 0);
 
+/// Until one is chosen: 1 when Windows' taskbar hid itself before the bar replaced it. Its mode is read from the bar's note
+/// of it, as Windows itself reports a hiding taskbar for as long as ours covers it.
+fn windows_hides() -> u8 {
+    let note = std::env::var_os("APPDATA").map(|p| std::path::PathBuf::from(p).join("topbar-taskbar-state.txt"));
+    note.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| s.trim().parse::<u8>().ok()).unwrap_or(0) & 1
+}
+
 /// Re-read once a second.
 pub fn autohide_mode() -> AutoHide {
-    match HIDE.get(|s| s.and_then(|s| s.trim().parse().ok()).unwrap_or(0)) {
+    match HIDE.get(|s| s.and_then(|s| s.trim().parse().ok()).unwrap_or_else(windows_hides)) {
         1 => AutoHide::Always,
         2 => AutoHide::Smart,
         _ => AutoHide::Off,
@@ -58,6 +65,9 @@ static ALIGN_LEFT: Flag = Flag::new("align-left.txt");
 pub fn align_left() -> bool {
     if bar_style().is_win7() {
         return true; // the Windows 7 style always runs from the left corner
+    }
+    if let Some(v) = super::fresh::read_windows("TaskbarAl").filter(|_| crate::win11()) {
+        return v == 0; // Windows' own "Taskbar alignment"
     }
     ALIGN_LEFT.get(|| !crate::win11())
 }
@@ -182,6 +192,9 @@ static OPACITY: CachedU8 = CachedU8::new("bar-opacity.txt", UNSET);
 
 /// How opaque the topbar's background is, percent (0..=100; 0 = only the icons and texts show). Re-read once a second.
 pub fn bar_opacity() -> u8 {
+    if super::native() {
+        return if super::fresh::read_windows("EnableTransparency") == Some(0) { 100 } else { fresh_opacity(bar_style()) };
+    }
     if let Some(look) = windows_looks::active() { return look.opacity; }
     match OPACITY.get(|s| s.and_then(|s| s.trim().parse::<u8>().ok()).map_or(UNSET, |v| v.min(100))) {
         UNSET => fresh_opacity(bar_style()),

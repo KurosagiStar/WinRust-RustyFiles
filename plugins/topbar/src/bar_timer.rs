@@ -141,6 +141,7 @@ pub(super) unsafe fn on_timer(hwnd: HWND, wp: WPARAM) {
             repaint_if_changed(hwnd, false);
         }
         _ => {
+            follow_windows(hwnd);
             second::follow_hidden(); // a display taken off or put back on the list in rust-settings
             outside_click::sweep(); // expire a swallowed outside-click whose button-up was lost
             if bar_sliding() {
@@ -171,5 +172,18 @@ pub(super) unsafe fn on_timer(hwnd: HWND, wp: WPARAM) {
             keep_in_place(hwnd);
             repaint_if_changed(hwnd, true);
         }
+    }
+}
+
+/// Windows' own taskbar settings changed: the bar follows. Not every one of them is announced, so they are compared.
+unsafe fn follow_windows(hwnd: HWND) {
+    thread_local! { static SEEN: RefCell<Vec<Option<u32>>> = const { RefCell::new(Vec::new()) }; }
+    let now = i18n::style::windows_choices();
+    let seconds = now[0] == Some(1);
+    let old = SEEN.replace(now);
+    if !old.is_empty() && SEEN.with_borrow(|now| *now != old) {
+        SHOW_SECONDS.set(seconds);
+        PostMessageW(hwnd, RELOAD_OPTS_MSG.get(), 2, 0);
+        PostMessageW(hwnd, i18n::style::msg(), 0, 0); // light or dark, transparency, the bar's place
     }
 }

@@ -174,6 +174,11 @@ pub(super) fn colors_text(c: &[u32; 7], sep: &str) -> String {
 /// The user's colours (one per `COLOR_NAMES`, u32::MAX = not set), None when none is set. Re-read once a second.
 pub fn custom_colors() -> Option<[u32; 7]> {
     if own::active().is_some() { return None; } // they were picked for the shared style
+    if super::native() {
+        let mut c = [u32::MAX; 7];
+        c[ACCENT] = WINDOWS_ACCENT;
+        return Some(c);
+    }
     if let Some(look) = windows_looks::active() {
         return look.colors.iter().any(|&v| v != u32::MAX).then_some(look.colors);
     }

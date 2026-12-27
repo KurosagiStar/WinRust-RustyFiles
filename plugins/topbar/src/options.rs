@@ -15,6 +15,9 @@ pub(super) fn appdata_file(name: &str) -> PathBuf {
 /// The value of OPTS[i] while its file is missing.
 pub(super) fn fresh(i: usize) -> u32 { i18n::style::fresh_option(OPTS[i].1) }
 
+/// The value of OPTS[i] with `file` read from its file: Windows' own switch comes first.
+pub(super) fn value(file: Option<u32>, i: usize) -> u32 { i18n::style::windows_option(OPTS[i].1).or(file).unwrap_or_else(|| fresh(i)) }
+
 fn read_opt_file(name: &str) -> Option<u32> {
     std::fs::read_to_string(appdata_file(name)).ok().and_then(|s| s.trim().parse().ok())
 }
@@ -42,7 +45,7 @@ fn resolve_island_rest(rest: Option<u32>, slim: Option<u32>, keep_open: Option<u
 pub(super) fn opt_vals() -> &'static [std::sync::atomic::AtomicU32; OPTS.len()] {
     OPT_VALS.get_or_init(|| {
         let raw = OPTS.map(|(_, f)| read_opt_file(f));
-        let mut vals = std::array::from_fn::<u32, { OPTS.len() }, _>(|i| raw[i].unwrap_or_else(|| fresh(i)));
+        let mut vals = std::array::from_fn::<u32, { OPTS.len() }, _>(|i| value(raw[i], i));
         vals[Opt::IslandRest as usize] = resolve_island_rest(
             raw[Opt::IslandRest as usize],
             raw[Opt::IslandSlim as usize],

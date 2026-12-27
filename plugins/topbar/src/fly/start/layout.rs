@@ -66,7 +66,7 @@ pub(in crate::fly) fn list_right(w: i32) -> i32 { if links_on() { w - SIDE_W - 8
 /// The places at the foot of the plain Start, a bit per entry of `START_LINKS`. Saved as what differs from Downloads,
 /// Documents and Settings, so that no file means those.
 pub(crate) fn start_places_mask() -> u32 { opt(Opt::StartPlaces) ^ PLACES_DEFAULT }
-const PLACES_DEFAULT: u32 = 0b100_0110;
+use i18n::style::PLACES_DEFAULT;
 const PLACES_MAX: u32 = 6;
 
 /// Adds or takes away a place; a seventh is not added.
