@@ -96,6 +96,8 @@ pub(in crate::fly) fn move_pin_group_sel(wp: usize) -> bool {
         VK_DOWN => (cur + GROUP_COLS).min(n - 1),
         _ => return false,
     };
+    let next = if og.marked { next } else { cur }; // the first arrow only shows where it stands
+    og.marked = true;
     let h = size(Kind::Start).1;
     let vis = group_visible_rows(h, n);
     let row = next / GROUP_COLS;

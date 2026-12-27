@@ -220,14 +220,6 @@ pub(in crate::fly) fn head_rects(layout: &StartLayout, w: i32) -> Vec<(RECT, boo
     at(tops.first().filter(|_| fold), true).into_iter().chain(at(tops.last().filter(|_| view), false)).collect()
 }
 
-pub(super) fn pin_tile_rect(w: i32, idx: usize) -> Option<RECT> {
-    let sy = SCROLL_Y.get();
-    start_layout(w).nodes.into_iter().find_map(|n| match n {
-        StartNode::PinTile { idx: i, left, top, right, bottom } if i == idx => Some(start_node_rect(left, top, right, bottom, sy)),
-        _ => None,
-    })
-}
-
 pub(in crate::fly) fn clamp_start_scroll(w: i32) {
     if crate::start_win7() {
         let (_, total) = win7_rows();

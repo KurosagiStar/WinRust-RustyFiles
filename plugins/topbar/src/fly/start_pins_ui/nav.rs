@@ -1,7 +1,7 @@
 //! Start menu keyboard navigation and app/pin activation.
 
 use super::*;
-use super::layout::{pin_tile_rect, start_vp_h};
+use super::layout::start_vp_h;
 use super::rename::{cancel_group_rename};
 use super::layout::{recent_horizontal, visible_pin_count};
 
@@ -135,7 +135,7 @@ pub(in crate::fly) fn move_start_sel(w: i32, wp: usize) -> bool {
     true
 }
 
-pub(in crate::fly) unsafe fn activate_start_sel(w: i32) -> bool {
+pub(in crate::fly) unsafe fn activate_start_sel() -> bool {
     // Win7: sel is a row index (0..N in the left-column linear list).
     if crate::start_win7() {
         let (pin_n, total) = win7_rows();
@@ -153,7 +153,7 @@ pub(in crate::fly) unsafe fn activate_start_sel(w: i32) -> bool {
                 }
                 Some(crate::start_pins::StartItem::Group { .. }) => {
                     // Enter on a group row opens the group card, as in the other styles; Start stays open.
-                    open_pin_group_at(sel, win7::left_row(sel, SCROLL_Y.get()));
+                    open_pin_group_at(sel);
                     return false;
                 }
                 _ => { return false; }
@@ -171,7 +171,7 @@ pub(in crate::fly) unsafe fn activate_start_sel(w: i32) -> bool {
     let pin_count = visible_pin_count(query_empty);
     let sel = SEL.get();
     if sel < pin_count {
-        activate_pin_item(w, sel)
+        activate_pin_item(sel)
     } else {
         launch(sel - pin_count)
     }
@@ -193,7 +193,7 @@ pub(in crate::fly) unsafe fn launch_path(path: &str) {
     open(&wide(path));
 }
 
-pub(super) unsafe fn activate_pin_item(w: i32, idx: usize) -> bool {
+pub(super) unsafe fn activate_pin_item(idx: usize) -> bool {
     let item = lock_pins().items.get(idx).cloned();
     match item {
         Some(crate::start_pins::StartItem::App(path)) => {
@@ -201,18 +201,16 @@ pub(super) unsafe fn activate_pin_item(w: i32, idx: usize) -> bool {
             true
         }
         Some(crate::start_pins::StartItem::Group { .. }) => {
-            let from = pin_tile_rect(w, idx).unwrap_or_else(|| r(w / 2 - 44, list_y(), w / 2 + 44, list_y() + PIN_H));
-            open_pin_group_at(idx, from);
+            open_pin_group_at(idx);
             false
         }
         None => false,
     }
 }
 
-/// Opens the Pinned Group card for pin `idx`, growing from `from` (the clicked tile or row). Shared by every style
-/// that can open a group card, including Win7, where the card grows out of the group's left-column row.
-pub(in crate::fly) unsafe fn open_pin_group_at(idx: usize, from: RECT) {
-    OPEN_PIN_GROUP.set(Some(OpenPinGroup { idx, from, t0: std::time::Instant::now(), scroll_row: 0, sel: 0 }));
+/// Opens the Pinned Group card for pin `idx`, in every style that can open one.
+pub(in crate::fly) unsafe fn open_pin_group_at(idx: usize) {
+    OPEN_PIN_GROUP.set(Some(OpenPinGroup { idx, scroll_row: 0, sel: 0, marked: false }));
     reset_start_wheel();
     cancel_group_rename(FH.get());
 }

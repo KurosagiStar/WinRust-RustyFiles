@@ -13,7 +13,7 @@ pub(in crate::fly) unsafe fn finish_pin_drag(hw: HWND, d: PinDrag, x: i32, y: i3
     if !d.active {
         match d.src {
             PinDragSrc::Top(idx) => {
-                if activate_pin_item(w, idx) {
+                if activate_pin_item(idx) {
                     close();
                     return;
                 }

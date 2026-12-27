@@ -16,17 +16,15 @@ const ROW_X: i32 = 51;
 pub(super) const GROUP_COLS: usize = 4;
 pub(super) const GROUP_CARD_W: i32 = 416;
 pub(super) const GROUP_TITLE_H: i32 = 48;
-pub(super) const GROUP_ANIM_MS: f32 = 140.0;
 pub(super) const TILE_GLIDE_MS: f32 = 220.0;
 pub(super) const CARET_TIMER_ID: usize = 9;
 
 #[derive(Clone, Copy)]
 pub(super) struct OpenPinGroup {
     pub(super) idx: usize,
-    pub(super) from: RECT,
-    pub(super) t0: std::time::Instant,
     pub(super) scroll_row: usize,
     pub(super) sel: usize,
+    pub(super) marked: bool, // an arrow was pressed: until then `sel` (what Enter opens) is not shown
 }
 
 #[derive(Clone)]
@@ -96,11 +94,6 @@ pub(super) fn lock_apps() -> std::sync::MutexGuard<'static, Vec<AppEntry>> {
 
 pub(super) fn lock_open_group() -> std::sync::MutexGuard<'static, String> {
     OPEN_GROUP.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-pub(super) fn ease_out_cubic(t: f32) -> f32 {
-    let u = 1.0 - t.clamp(0.0, 1.0);
-    1.0 - u * u * u
 }
 
 pub(super) fn default_group_name() -> &'static str {

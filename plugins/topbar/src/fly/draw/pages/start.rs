@@ -1,7 +1,7 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 
 use super::*;
-use super::start_tiles::{band, draw_head_switch, TILE_ICON, TILE_ICON_Y, tile_name, lerp_rect, subtle_hover, accent_argb, draw_stack_on_outline, draw_pin_tile, draw_drag_ghost, draw_power_menu, draw_start_footer};
+use super::start_tiles::{band, draw_head_switch, TILE_ICON, TILE_ICON_Y, tile_name, subtle_hover, accent_argb, draw_stack_on_outline, draw_pin_tile, draw_drag_ghost, draw_power_menu, draw_start_footer};
 
 #[allow(clippy::too_many_arguments)]
 pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32, f_txt: HFONT, f_small: HFONT, f_glyph: HFONT, f_semi: HFONT, f_title: HFONT, f_label: HFONT) {
@@ -194,22 +194,12 @@ pub(in crate::fly::draw) unsafe fn paint_open_group(dc: HDC, w: i32, h: i32, app
     let over = OVER.get();
     let drag_on = active_drag.is_some();
     let now = std::time::Instant::now();
-    let raw_t = (now.saturating_duration_since(og.t0).as_secs_f32() * 1000.0 / GROUP_ANIM_MS).clamp(0.0, 1.0);
-    let p = ease_out_cubic(raw_t);
-    if raw_t < 1.0 {
-        BUSY.set(true);
-    }
     winrust_common::dwrite::flush_text_frame(); // the card covers the labels under it
-    let dim_a = (p * if style().light() { 70.0 } else { 145.0 }) as u32;
-    fill_alpha(dc, r(1, 1, w - 1, h - 1), dim_a << 24, sc(16));
+    fill_alpha(dc, r(1, 1, w - 1, h - 1), (if style().light() { 70 } else { 145 }) << 24, sc(16));
     let target = group_card_rect(w, h, members.len());
-    let cur = lerp_rect(og.from, target, p);
-    surface(dc, cur, card, sc(16));
-    if raw_t < 0.25 {
-        return;
-    }
+    surface(dc, target, card, sc(16));
     let saved = SaveDC(dc);
-    let clip = inset(cur, sc(2));
+    let clip = inset(target, sc(2));
     IntersectClipRect(dc, clip.left, clip.top, clip.right, clip.bottom);
     let title_rc = group_title_rect(target);
     let rename = GROUP_RENAME.with_borrow(|r| r.clone());
@@ -268,7 +258,7 @@ pub(in crate::fly::draw) unsafe fn paint_open_group(dc: HDC, w: i32, h: i32, app
         }
         let (gx, gy) = tile_glide_offset(&group_member_glide_key(mpath), now);
         let mrc = RECT { left: mrc.left + gx, top: mrc.top + gy, right: mrc.right + gx, bottom: mrc.bottom + gy };
-        let sel = !renaming && !drag_on && j == og.sel;
+        let sel = !renaming && !drag_on && og.marked && j == og.sel;
         let base = if sel { mix(card, pal().accent, 0.14) } else { card };
         if sel {
             fill(dc, mrc, base, sc(8));

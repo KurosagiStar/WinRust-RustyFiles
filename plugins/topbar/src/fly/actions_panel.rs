@@ -127,7 +127,7 @@ pub(super) unsafe fn run_panel_act(a: Act, rect: RECT, x: i32) {
                     }
                     Some(crate::start_pins::StartItem::Group { .. }) => {
                         POWER_MENU.set(false);
-                        open_pin_group_at(idx, rect);
+                        open_pin_group_at(idx);
                     }
                     None => {}
                 }

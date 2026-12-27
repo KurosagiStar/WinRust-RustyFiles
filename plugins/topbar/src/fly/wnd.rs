@@ -175,7 +175,7 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             let mut p: POINT = zeroed();
             GetCursorPos(&mut p);
             ScreenToClient(hw, &mut p);
-            on_search(p.x, p.y)
+            on_search(p.x, p.y) || act_at(k, p.x, p.y).is_some_and(|(_, a)| a == Act::PinGroupTitle)
         } => {
             SetCursor(LoadCursorW(null_mut(), IDC_IBEAM));
             return 1;
