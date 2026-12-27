@@ -172,14 +172,19 @@ pub(super) unsafe fn group_rename_hit_char(hw: HWND, title_rc: RECT, buf: &str, 
     best
 }
 
-pub(super) unsafe fn reset_caret_timer(hw: HWND) {
+/// The caret shows now and blinks as Windows is set to.
+pub(in crate::fly) unsafe fn reset_caret_timer(hw: HWND) {
     CARET_ON.set(true);
     if !hw.is_null() {
-        SetTimer(hw, CARET_TIMER_ID, 530, None);
+        match windows_sys::Win32::UI::WindowsAndMessaging::GetCaretBlinkTime() {
+            0 | u32::MAX => { KillTimer(hw, CARET_TIMER_ID); } // blinking is off
+            ms => { SetTimer(hw, CARET_TIMER_ID, ms, None); }
+        }
     }
 }
 
 pub(super) unsafe fn stop_caret_timer(hw: HWND) {
+    if is_open(Kind::Start) { return reset_caret_timer(hw); } // the search field has the caret again
     CARET_ON.set(true);
     if !hw.is_null() {
         KillTimer(hw, CARET_TIMER_ID);

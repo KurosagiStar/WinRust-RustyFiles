@@ -105,6 +105,12 @@ pub(in crate::fly) fn foot_menu(w: i32, h: i32) -> Option<(RECT, Vec<(RECT, Act)
 /// The on-screen keyboard's button, inside the search field at its right end.
 pub(in crate::fly) fn search_kb_rect(w: i32) -> RECT { if crate::mac() { r(w - 58, 24, w - 26, 52) } else { r(w - 70, 18, w - 38, 46) } }
 
+/// Whether the client point is on the text part of the plain Start's search field.
+pub(in crate::fly) fn on_search(x: i32, y: i32) -> bool {
+    let rc = r(32, 16, start_w() - 76, 48);
+    !crate::start_mac() && !crate::start_win7() && show_start_search() && OPEN_PIN_GROUP.get().is_none() && x >= rc.left && x < rc.right && y >= rc.top && y < rc.bottom
+}
+
 /// Opens a link of the column.
 pub(in crate::fly) unsafe fn link_go(i: usize) {
     use windows::Win32::{System::Com::CoTaskMemFree, UI::Shell::{FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Videos, KF_FLAG_DEFAULT, SHGetKnownFolderPath}};

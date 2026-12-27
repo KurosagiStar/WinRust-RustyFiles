@@ -13,7 +13,7 @@ const PREVIEW_TIMER: usize = 0x2550; // the pointer has rested on a button
 /// The previews of the windows behind the button the pointer rests on (#2550).
 unsafe fn preview(hwnd: HWND) {
     let (on, h) = HOT.get();
-    if on != hwnd || h <= 0 || h >= TAPP || fly::any_open() {
+    if on != hwnd || h <= 0 || fly::any_open() {
         return;
     }
     let cx = at_monitor(hwnd, || if crate::mac_dock() { dock::button_cx(hwnd, h) } else { button_cx(hwnd, h) });

@@ -165,17 +165,16 @@ pub(super) unsafe fn paint_vert(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]
             let away = crate::opt(crate::Opt::OwnMonitor) != 0 && b.mon == 0;
             let act = !away && b.wins.contains(&fg);
             let att = !act && flash_phase() && flashing_in(&b.wins);
+            let (th, ta) = (crate::hv(i as i32, hot == i as i32), crate::hv(2000 + i as i32, act)); // fades as on the main bar
             if att {
                 fill(dc, r, mix(pal().bg, pal().accent, 0.4), rad);
-            } else if act {
-                fill(dc, r, pal().active, rad);
-            } else if hot == i as i32 {
-                fill(dc, r, pal().hover, rad);
+            } else if th > 0.01 || ta > 0.01 {
+                fill(dc, r, mix(mix(pal().bg, pal().hover, th), pal().active, ta), rad);
             } else if titles && !away && !b.wins.is_empty() {
                 fill(dc, r, mix(pal().bg, pal().text, 0.05), rad);
             }
             if i == 0 {
-                crate::paint::start_logo(dc, r, 0.0, 0.0);
+                crate::paint::start_logo(dc, r, th, 0.0);
                 continue;
             }
             let ic = match b.pin {

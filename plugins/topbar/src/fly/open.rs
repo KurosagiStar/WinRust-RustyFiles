@@ -214,6 +214,7 @@ fn show_panel(k: Kind, catalog: Option<std::thread::JoinHandle<()>>, activate: b
             // until its once-a-second refresh came round: up to a second of nothing after the click.
             RedrawWindow(hw, null(), null_mut(), RDW_INVALIDATE | RDW_UPDATENOW);
         }
+        if k == Kind::Start && !quiet { reset_caret_timer(hw); }
         if activate && !quiet {
             force_fg(hw);
         }

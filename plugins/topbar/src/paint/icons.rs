@@ -218,11 +218,11 @@ pub(crate) fn set_mark_color(exe: &str, c: Option<u32>) {
 }
 
 /// The running-app mark in the chosen style (Settings: Running app mark). `r` is the default pill, `along` the button's
-/// length along the bar. Returns false when nothing was drawn or the mark is not the pill (no second pill next to it).
-pub(crate) unsafe fn app_mark(dc: HDC, mut r: RECT, along: i32, wins: &[HWND], col: u32, active: bool, vertical: bool) -> bool {
+/// length along the bar.
+pub(crate) unsafe fn app_mark(dc: HDC, mut r: RECT, along: i32, wins: &[HWND], col: u32, active: bool, vertical: bool) {
     let style = opt(Opt::IndicatorStyle);
     if style >= 3 || wins.is_empty() {
-        return false;
+        return;
     }
     let col = mark_color(wins).map_or(col, |c| if active { c } else { mix(pal().bg, c, 0.65) });
     if style != 0 {
@@ -230,14 +230,17 @@ pub(crate) unsafe fn app_mark(dc: HDC, mut r: RECT, along: i32, wins: &[HWND], c
         if vertical { let m = (r.top + r.bottom) / 2; (r.top, r.bottom) = (m - len / 2, m - len / 2 + len) } else { let m = (r.left + r.right) / 2; (r.left, r.right) = (m - len / 2, m - len / 2 + len) }
     }
     fill(dc, r, col, sc(3));
-    style == 0
 }
 
-/// The pill under a compact button: `app_mark`, and a second, shorter pill when more than one window is behind it.
+/// The pill under a compact button: `app_mark`, or two equal ones, centred together, for more than one window.
 pub(crate) unsafe fn app_pill(dc: HDC, r: RECT, along: i32, wins: &[HWND], col: u32, active: bool) {
-    if app_mark(dc, r, along, wins, col, active, false) && wins.len() > 1 {
-        let col = mark_color(wins).map_or(col, |c| if active { c } else { mix(pal().bg, c, 0.65) });
-        fill(dc, RECT { left: r.right + sc(2), right: r.right + sc(5), ..r }, col, sc(3));
+    if wins.len() < 2 || opt(Opt::IndicatorStyle) != 0 {
+        app_mark(dc, r, along, wins, col, active, false);
+        return;
+    }
+    let (mid, gap, len) = ((r.left + r.right) / 2, sc(2), (r.right - r.left + sc(3)) / 2);
+    for left in [mid - gap / 2 - len, mid - gap / 2 + gap] {
+        app_mark(dc, RECT { left, right: left + len, ..r }, along, wins, col, active, false);
     }
 }
 

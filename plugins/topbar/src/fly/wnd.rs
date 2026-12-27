@@ -85,7 +85,7 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             // A file drag that began elsewhere (desktop icon, folder window) deactivates this panel with the button still
             // down: keep Start open so the drop can land on it, and close once the button is up (timer 6).
             if k == Kind::Start && OPEN_PIN_GROUP.get().is_none() && GetAsyncKeyState(VK_LBUTTON as i32) < 0 {
-                SetTimer(hw, 6, 150, None);
+                SetTimer(hw, 6, 15, None); // a plain click elsewhere closes it as soon as the button is up
             } else if crate::run::suppressing_stock_start()
                 && (crate::run::is_stock_start(GetForegroundWindow()) || now_ms().saturating_sub(T0.get()) < 200)
             {
@@ -128,7 +128,9 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         WM_TIMER if wp == 2 => next_frame(hw),
         WM_TIMER if wp == CARET_TIMER_ID => {
             CARET_ON.set(!CARET_ON.get());
-            InvalidateRect(hw, null(), 0);
+            let search = r(0, 0, size(k).0, start_top());
+            let only = k == Kind::Start && !crate::start_mac() && !crate::start_win7() && GROUP_RENAME.with_borrow(|r| r.is_none());
+            InvalidateRect(hw, if only { &search } else { null() }, 0);
         }
         WM_TIMER => {
             if k == Kind::Cal {
@@ -165,7 +167,17 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             | winrust_common::touch::WM_GESTURENOTIFY | winrust_common::touch::WM_GESTURE => {
             return wnd_mouse::on_mouse(hw, msg, wp, lp, k, x, y);
         }
+        WM_SETCURSOR if k == Kind::Start && lp as u32 & 0xffff == HTCLIENT && {
+            let mut p: POINT = zeroed();
+            GetCursorPos(&mut p);
+            ScreenToClient(hw, &mut p);
+            on_search(p.x, p.y)
+        } => {
+            SetCursor(LoadCursorW(null_mut(), IDC_IBEAM));
+            return 1;
+        }
         WM_KEYDOWN | WM_CHAR => {
+            if k == Kind::Start { reset_caret_timer(hw); } // solid while typing
             return wnd_key::on_key(hw, msg, wp, lp, k);
         }
         _ => return DefWindowProcW(hw, msg, wp, lp),

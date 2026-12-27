@@ -4,6 +4,10 @@ use super::*;
 use super::HOT;
 use super::layout::*;
 
+thread_local! {
+    static FADES: RefCell<HashMap<isize, HashMap<i32, (f32, u64)>>> = RefCell::new(HashMap::new()); // each bar's hover fades
+}
+
 pub(super) unsafe fn paint(hwnd: HWND) {
     if crate::mac_dock() {
         return dock::paint(hwnd);
@@ -49,11 +53,15 @@ pub(super) unsafe fn paint(hwnd: HWND) {
     winrust_common::dwrite::begin_text_frame(dc, cr.right, cr.bottom);
     if per_pixel { BG_SNAP.with(|s| background(bits, cr.right, cr.bottom, &mut s.borrow_mut())); }
 
+    // this bar's own fades take the place of the main bar's while it is drawn
+    let main = (HV.replace(FADES.with_borrow_mut(|f| f.remove(&(hwnd as isize))).unwrap_or_default()), crate::BUSY.replace(false));
     if vert() {
         vertical::paint_vert(hwnd, dc, cr, [f_txt, f_small, f_glyph, f_bold]);
     } else {
         paint_horiz(hwnd, dc, cr, [f_txt, f_small, f_glyph, f_bold]);
     }
+    FADES.with_borrow_mut(|f| f.insert(hwnd as isize, HV.replace(main.0)));
+    if crate::BUSY.replace(main.1) { winrust_common::frames::next(hwnd, super::dock::FRAME_TIMER); }
 
     winrust_common::dwrite::finish_text_frame();
     if per_pixel {
@@ -85,17 +93,16 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
             let labeled = (crate::uncombine() || crate::win7()) && i > 0 && !away && !b.wins.is_empty() && bw > sc(60);
             let act = !away && b.wins.contains(&fg);
             let att = !act && flash_phase() && flashing_in(&b.wins);
+            let (th, ta) = (crate::hv(i as i32, hot == i as i32), crate::hv(2000 + i as i32, act)); // fades as on the main bar
             if att {
                 fill(dc, r, mix(pal().bg, pal().accent, 0.4), rad);
-            } else if act {
-                fill(dc, r, pal().active, rad);
-            } else if hot == i as i32 {
-                fill(dc, r, pal().hover, rad);
+            } else if th > 0.01 || ta > 0.01 {
+                fill(dc, r, mix(mix(pal().bg, pal().hover, th), pal().active, ta), rad);
             } else if labeled {
                 fill(dc, r, mix(pal().bg, pal().text, 0.05), rad);
             }
             if i == 0 {
-                crate::paint::start_logo(dc, r, 0.0, 0.0);
+                crate::paint::start_logo(dc, r, th, 0.0);
                 continue;
             }
             let ic = match b.pin {
@@ -108,18 +115,18 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
                 let isz = icon_px().min(labeled_icon_cap()).min((bot - top - sc(8)).max(sc(12)));
                 let (pl, gl) = bar_label_pad();
                 let ix = x + pl;
-                task_icon(dc, ic, ix, mid - isz / 2 - sc(1), isz, att, &b.wins);
+                task_icon(dc, ic, ix, mid - isz / 2 - sc(1) - (sc(1) as f32 * th) as i32, isz, att, &b.wins);
                 let min = b.wins.iter().all(|&w| IsIconic(w) != 0);
                 let tc = if act || att { pal().text } else if min { mix(pal().dim, pal().text, 0.3) } else { mix(pal().text, pal().dim, 0.15) };
                 text(dc, &b.title, RECT { left: ix + isz + gl, top, right: x + bw - pl, bottom: bot - sc(2) }, tc, DT_LEFT);
-                let pw = if act { sc(24) } else { sc(8) };
+                let pw = sc(8) + (sc(16) as f32 * ta) as i32;
                 let col = if act || att { pal().accent } else if min { mix(pal().dim, pal().bg, 0.45) } else { pal().dim };
                 app_mark(dc, RECT { left: x + (bw - pw) / 2, top: bot - bar_mark_gap(), right: x + (bw + pw) / 2, bottom: bot - sc(1) }, bw, &b.wins, col, act || att, false);
             } else {
                 let isz = bar_compact_icon().min(bw - sc(6));
-                task_icon(dc, ic, x + (bw - isz) / 2, mid - isz / 2 - sc(2), isz, att, &b.wins);
+                task_icon(dc, ic, x + (bw - isz) / 2, mid - isz / 2 - sc(2) - (sc(1) as f32 * th) as i32, isz, att, &b.wins);
                 if !away && !b.wins.is_empty() {
-                    let pw = if act { sc(18) } else { sc(6) };
+                    let pw = sc(6) + (sc(12) as f32 * ta) as i32;
                     app_pill(dc, RECT { left: x + (bw - pw) / 2, top: bot - bar_mark_gap(), right: x + (bw + pw) / 2, bottom: bot - sc(1) }, bw, &b.wins, if act || att { pal().accent } else { pal().dim }, act || att);
                 }
             }

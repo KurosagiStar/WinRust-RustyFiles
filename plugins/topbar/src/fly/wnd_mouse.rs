@@ -81,6 +81,13 @@ pub(super) unsafe fn on_mouse(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kin
         }
         WM_LBUTTONDOWN => {
             let hit = act_at(k, x, y);
+            if k == Kind::Start && hit.is_none() && on_search(x, y) {
+                ime::press(x);
+                if GetFocus().is_null() { SetFocus(hw); }
+                reset_caret_timer(hw);
+                InvalidateRect(hw, null(), 0);
+                return 0;
+            }
             if k == Kind::Cal && hit.is_none() && quick_time::dismiss() {
                 InvalidateRect(hw, null(), 0);
                 return 0;

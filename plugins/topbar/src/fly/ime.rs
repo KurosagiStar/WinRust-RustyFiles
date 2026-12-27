@@ -8,10 +8,15 @@ thread_local! {
     static CURSOR: Cell<usize> = const { Cell::new(0) }; // UTF-16 units
     static QUERY_CARET: Cell<Option<usize>> = const { Cell::new(None) }; // UTF-8 byte offset, None at the end
     static QUERY_ANCHOR: Cell<Option<usize>> = const { Cell::new(None) }; // fixed end of a Shift selection
+    static PRESSED: Cell<Option<i32>> = const { Cell::new(None) }; // a click in the field: paint, which has its font, finds the letter
     static ANCHOR: Cell<Option<(i32, i32, i32)>> = const { Cell::new(None) };
 }
 
+/// A click at client `x` in the search field: the caret goes there with the next paint.
+pub(super) fn press(x: i32) { PRESSED.set(Some(x)); }
+
 pub(super) fn reset() {
+    PRESSED.set(None);
     PREEDIT.set(String::new());
     ANCHOR.set(None);
     reset_query_caret();
@@ -236,6 +241,13 @@ pub(super) unsafe fn paint(dc: HDC, query: &str, field: RECT) -> bool {
     };
     let caret = width(cursor);
     let x = field.left.min(field.right - caret - sc(2));
+    if let Some(px) = PRESSED.take().filter(|_| preedit.is_empty() && !query.is_empty()) {
+        let at = |i: usize| (x + width(query[..i].encode_utf16().count()) - px).abs();
+        let i = query.char_indices().map(|(i, _)| i).chain([query.len()]).min_by_key(|&i| at(i)).unwrap_or(0);
+        clear_selection();
+        set_query_caret(query, i);
+        return paint(dc, query, field);
+    }
     if len != 0 {
         let saved = SaveDC(dc);
         IntersectClipRect(dc, field.left, field.top, field.right, field.bottom);
@@ -263,7 +275,7 @@ pub(super) unsafe fn paint(dc: HDC, query: &str, field: RECT) -> bool {
     let cx = x + caret + sc(1);
     let top = field.top + sc(8);
     let bottom = field.bottom - sc(8);
-    fill(dc, RECT { left: cx, top, right: cx + sc(if crate::start_mac() { 2 } else { 1 }).max(1), bottom }, pal().accent, 0);
+    if CARET_ON.get() || !is_open(Kind::Start) { fill(dc, RECT { left: cx, top, right: cx + sc(if crate::start_mac() { 2 } else { 1 }).max(1), bottom }, pal().accent, 0); }
     let anchor = (cx, top, bottom);
     if ANCHOR.replace(Some(anchor)) != Some(anchor) { position(FH.get()); }
     len != 0
