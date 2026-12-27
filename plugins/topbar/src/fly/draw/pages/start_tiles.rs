@@ -128,16 +128,12 @@ pub(super) unsafe fn draw_start_footer(dc: HDC, w: i32, h: i32, f_glyph: HFONT, 
                 text(dc, glyph, rc, pal().text, DT_CENTER);
             }
             // who is signed in; a hint takes the name's place while there is one
-            Act::Settings(_) => {
+            Act::UserMenu => {
                 room = RECT { left: rc.left + sc(8), ..rc };
                 if hint.is_empty() {
                     glow(dc, key, over == Some(a), rc, band_bg(), pal().hover, sc(8));
                     let (ax, ay, d) = (rc.left + sc(8), rc.top + sc(4), sc(32));
-                    if !crate::mac::draw_avatar(dc, ax as f32, ay as f32, d as f32) {
-                        fill(dc, RECT { left: ax, top: ay, right: ax + d, bottom: ay + d }, mix(band_bg(), pal().text, 0.12), d);
-                        SelectObject(dc, f_glyph);
-                        text(dc, "\u{E77B}", RECT { left: ax, top: ay, right: ax + d, bottom: ay + d }, pal().dim, DT_CENTER);
-                    }
+                    draw_user(dc, ax, ay, d, band_bg(), f_glyph);
                     SelectObject(dc, f_txt);
                     text(dc, &crate::mac::user_name(), RECT { left: ax + d + sc(12), right: rc.right - sc(8), ..rc }, pal().text, DT_LEFT | DT_END_ELLIPSIS);
                 }
@@ -179,12 +175,38 @@ pub(super) unsafe fn draw_head_switch(dc: HDC, rc: RECT, pins: bool, hot: bool, 
     SelectObject(dc, f_txt);
 }
 
-/// The power menu, over the list.
-pub(super) unsafe fn draw_power_menu(dc: HDC, w: i32, h: i32, f_glyph: HFONT, f_txt: HFONT, over: Option<Act>) {
+/// The picture of who is signed in, or a figure.
+unsafe fn draw_user(dc: HDC, x: i32, y: i32, d: i32, back: u32, f_glyph: HFONT) {
+    if crate::mac::draw_avatar(dc, x as f32, y as f32, d as f32) { return; }
+    let rc = RECT { left: x, top: y, right: x + d, bottom: y + d };
+    fill(dc, rc, mix(back, pal().text, 0.12), d);
+    SelectObject(dc, f_glyph);
+    text(dc, "\u{E77B}", rc, pal().dim, DT_CENTER);
+}
+
+/// The power menu or the user's card, over the list.
+pub(super) unsafe fn draw_power_menu(dc: HDC, w: i32, h: i32, f_glyph: HFONT, f_semi: HFONT, f_txt: HFONT, over: Option<Act>) {
     let Some((menu, rows)) = foot_menu(w, h) else { return };
     let card = card();
     winrust_common::dwrite::flush_text_frame(); // the card covers the names under it
-    surface(dc, menu, card, sc(10));
+    surface(dc, menu, card, sc(8));
+    if USER_CARD.get() {
+        draw_user(dc, menu.left + sc(16), menu.top + sc(52), sc(56), card, f_glyph);
+        let name = RECT { left: menu.left + sc(92), top: menu.top + sc(50), right: menu.right - sc(8), bottom: menu.top + sc(74) };
+        SelectObject(dc, f_txt);
+        text(dc, t!("Учётная запись", "Account", ar: "الحساب", ja: "アカウント", pt: "Conta", zh: "帐户", es: "Cuenta", de: "Konto", fr: "Compte", tr: "Hesap", tw: "帳戶", ko: "계정", uk: "Обліковий запис"), RECT { left: menu.left + sc(16), top: menu.top + sc(8), right: menu.left + sc(200), bottom: menu.top + sc(40) }, pal().dim, DT_LEFT | DT_END_ELLIPSIS);
+        SelectObject(dc, f_semi);
+        text(dc, &crate::mac::user_name(), name, pal().text, DT_LEFT | DT_END_ELLIPSIS);
+        SelectObject(dc, f_txt);
+        for (rc, a) in rows {
+            if over == Some(a) { fill(dc, rc, mix(card, pal().text, 0.08), sc(4)); }
+            match a {
+                Act::Power(p) => text(dc, power_face(p).1, rc, pal().text, DT_CENTER),
+                _ => text(dc, t!("Моя учётная запись", "My account", ar: "حسابي", ja: "マイ アカウント", pt: "Minha conta", zh: "我的帐户", es: "Mi cuenta", de: "Mein Konto", fr: "Mon compte", tr: "Hesabım", tw: "我的帳戶", ko: "내 계정", uk: "Мій обліковий запис"), RECT { left: name.left, ..rc }, pal().accent, DT_LEFT),
+            }
+        }
+        return;
+    }
     for (rc, a) in rows {
         let Act::Power(p) = a else { continue };
         if over == Some(a) { fill(dc, rc, mix(card, pal().text, 0.08), sc(6)); }

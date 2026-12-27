@@ -137,7 +137,8 @@ pub(super) unsafe fn run_panel_act(a: Act, rect: RECT, x: i32) {
         Act::PowerMenu => {
             // the power button, or the Win7 Start's shut-down arrow: open or close the menu above it
             let (w, h) = size(Kind::Start);
-            let rows = if crate::start_win7() { win7::power_menu_rows(w, h, power_order().len()) } else { power_order().len() };
+            let rows = if crate::start_win7() { win7::power_menu_rows(w, h, power_order().len()) } else { foot_power().len() };
+            USER_CARD.set(false);
             let open = !POWER_MENU.get() && rows > 0;
             POWER_MENU.set(open);
             CONFIRM.set(-1);
@@ -155,6 +156,13 @@ pub(super) unsafe fn run_panel_act(a: Act, rect: RECT, x: i32) {
         Act::StartEdit => {
             close();
             crate::settings::start_settings();
+        }
+        Act::UserMenu => {
+            close_pin_group(FH.get(), true);
+            USER_CARD.set(true);
+            POWER_MENU.set(true); // it closes as the power menu does
+            CONFIRM.set(-1);
+            OVER.set(None);
         }
         Act::PowerMenuClose => {
             POWER_MENU.set(false);

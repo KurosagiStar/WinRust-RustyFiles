@@ -60,6 +60,12 @@ pub(super) fn power_order() -> Vec<u8> {
     crate::visible_start_power(base_power_order(), crate::opt(Opt::HideStartPower))
 }
 
+/// The plain Start's power menu, in the order of Windows 11's; signing out is on the user's card.
+pub(super) fn foot_power() -> Vec<u8> {
+    let shown = power_order();
+    [0, 6, 1, 4, 3, 2].into_iter().filter(|p| shown.contains(p)).collect()
+}
+
 /// A power button's icon and what it is called.
 pub(crate) fn power_face(p: u8) -> (&'static str, &'static str) {
     match p {

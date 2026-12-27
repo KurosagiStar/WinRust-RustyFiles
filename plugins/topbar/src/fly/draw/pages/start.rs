@@ -178,7 +178,7 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
     if RectVisible(dc, &r(0, vp_bot, w, h)) != 0 {
         draw_start_footer(dc, w, h, f_glyph, f_small, f_txt, over);
     }
-    draw_power_menu(dc, w, h, f_glyph, f_txt, over);
+    draw_power_menu(dc, w, h, f_glyph, f_semi, f_txt, over);
 
     if q.is_empty() {
         paint_open_group(dc, w, h, &apps, card, f_small, f_txt, active_drag);

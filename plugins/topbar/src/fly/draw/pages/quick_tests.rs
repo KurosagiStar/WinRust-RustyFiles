@@ -161,6 +161,10 @@ unsafe fn start(dir: &std::path::Path, name: &str) {
     POWER_MENU.set(true);
     OVER.set(Some(Act::Power(3)));
     shot("startmenu");
+    USER_CARD.set(true);
+    OVER.set(Some(Act::Power(5)));
+    shot("startuser");
+    USER_CARD.set(false);
     POWER_MENU.set(false);
     OVER.set(Some(Act::PinItem(3)));
     SCALE.set(1.0);

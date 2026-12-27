@@ -420,6 +420,25 @@ mod tile_tests {
     }
 
     #[test]
+    fn signing_out_is_on_the_users_card_and_not_in_the_power_menu() {
+        use super::{Act, CONFIRM, POWER_MENU, USER_CARD, foot_menu, size};
+        let _lock = POWER_OPT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = HideStartPowerGuard::set(0);
+        CONFIRM.set(-1);
+        POWER_MENU.set(true);
+        let (w, h) = size(Kind::Start);
+        let acts = |card| {
+            USER_CARD.set(card);
+            foot_menu(w, h).unwrap().1.into_iter().map(|(_, a)| a).collect::<Vec<_>>()
+        };
+        let menu = acts(false);
+        assert!(menu.first() == Some(&Act::Power(0)) && !menu.contains(&Act::Power(5)));
+        assert!(acts(true).contains(&Act::Power(5)));
+        USER_CARD.set(false);
+        POWER_MENU.set(false);
+    }
+
+    #[test]
     fn sign_out_is_offered_with_its_own_labels_and_glyph() {
         use super::{power_face, power_order};
         let _lock = POWER_OPT_LOCK.lock().unwrap_or_else(|e| e.into_inner());

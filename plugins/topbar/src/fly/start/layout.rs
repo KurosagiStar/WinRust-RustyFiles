@@ -88,18 +88,25 @@ pub(in crate::fly) fn foot_rects(w: i32, h: i32) -> Vec<(RECT, Act)> {
     if opt(Opt::NoStore) == 0 { acts.push(Act::Store); }
     let left = w - 52 - 40 * (acts.len() + v.len()) as i32;
     v.extend(acts.into_iter().enumerate().map(|(i, a)| (r(left + 40 * i as i32, h - 52, left + 40 * i as i32 + 40, h - 12), a)));
-    v.push((r(56, h - 52, (left - 8).min(56 + 240), h - 12), Act::Settings("ms-settings:yourinfo")));
+    v.push((r(56, h - 52, (left - 8).min(56 + 240), h - 12), Act::UserMenu));
     v
 }
 
-/// The open power menu of the plain Start, over its button: the card and its rows.
+/// The open menu of the plain Start's foot, over its button: the card and its rows. The power menu, or who is signed in.
 pub(in crate::fly) fn foot_menu(w: i32, h: i32) -> Option<(RECT, Vec<(RECT, Act)>)> {
     if !POWER_MENU.get() || asks_power() { return None; }
-    let mut pw = power_order();
-    pw.truncate(((h - START_FOOT - 20) / 40).max(0) as usize); // a short screen
-    let top = h - START_FOOT - 8 - 40 * pw.len() as i32;
-    let rows = pw.iter().enumerate().map(|(i, &p)| (r(w - 268, top + 40 * i as i32, w - 56, top + 40 * (i as i32 + 1)), Act::Power(p))).collect();
-    Some((r(w - 272, top - 4, w - 52, h - START_FOOT - 4), rows))
+    let end = h - START_FOOT - 4;
+    if USER_CARD.get() {
+        let top = end - 126;
+        let mut rows = vec![(r(100, top + 74, 368, top + 102), Act::Settings("ms-settings:yourinfo"))];
+        if power_order().contains(&5) { rows.push((r(220, top + 8, 368, top + 40), Act::Power(5))); }
+        return Some((r(16, top, 376, end), rows));
+    }
+    let mut pw = foot_power();
+    pw.truncate(((h - START_FOOT - 20) / 32).max(0) as usize); // a short screen
+    let top = end - 4 - 32 * pw.len() as i32;
+    let rows = pw.iter().enumerate().map(|(i, &p)| (r(w - 204, top + 32 * i as i32, w - 16, top + 32 * (i as i32 + 1)), Act::Power(p))).collect();
+    Some((r(w - 208, top - 4, w - 12, end), rows))
 }
 
 /// The on-screen keyboard's button, inside the search field at its right end.
