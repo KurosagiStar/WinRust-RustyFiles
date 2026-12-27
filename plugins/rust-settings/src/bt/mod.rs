@@ -28,7 +28,7 @@ pub struct Dev {
 #[derive(Default, Clone)]
 pub struct State {
     pub bt: Option<bool>,        // a Bluetooth radio: on or off; None without one
-    pub air: Option<bool>,       // every radio is off
+    pub air: Option<bool>,       // Windows' airplane mode; None without a radio
     pub paired: Vec<Dev>,
     pub nearby: Vec<Dev>,
     pub scanning: bool,
@@ -66,7 +66,7 @@ pub fn refresh(done: impl FnOnce() + Send + 'static) {
         let rs = radios();
         let bt: Vec<_> = rs.iter().filter(|r| r.Kind().is_ok_and(|k| k == RadioKind::Bluetooth)).collect();
         let bt_on = (!bt.is_empty()).then(|| bt.iter().any(|r| r.State().is_ok_and(|s| s == RadioState::On)));
-        let air = (!rs.is_empty()).then(|| rs.iter().all(|r| r.State().is_ok_and(|s| s != RadioState::On)));
+        let air = (!rs.is_empty()).then(|| winrust_common::radios::airplane().unwrap_or_else(|| rs.iter().all(|r| r.State().is_ok_and(|s| s != RadioState::On))));
         let paired = if bt_on == Some(true) { list(true) } else { vec![] };
         with(|s| (s.bt, s.air, s.paired) = (bt_on, air, paired));
         BUSY.store(false, Relaxed);
@@ -113,8 +113,13 @@ pub fn set_bluetooth(on: bool, done: impl FnOnce() + Send + 'static) {
 }
 
 pub fn set_airplane(on: bool, done: impl FnOnce() + Send + 'static) {
-    // airplane mode: everything off; back from it: Wi-Fi and Bluetooth on (the radios that have a switch of their own)
+    // without Windows' own switch: everything off; back from it: Wi-Fi and Bluetooth on (the radios that have a switch of their own)
     std::thread::spawn(move || {
+        if winrust_common::radios::set_airplane(on) {
+            BUSY.store(false, Relaxed);
+            refresh(done);
+            return;
+        }
         let state = if on { RadioState::Off } else { RadioState::On };
         let rs = radios();
         if switch(rs.iter().filter(|r| on || r.Kind().is_ok_and(|k| matches!(k, RadioKind::WiFi | RadioKind::Bluetooth))), state) == Some(false) {

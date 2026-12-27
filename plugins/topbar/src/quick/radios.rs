@@ -29,7 +29,7 @@ pub fn refresh() {
         WIFI_RADIO.store(if wifi.is_empty() { -1 } else { wifi.iter().any(|r| on(r)) as i8 }, Relaxed);
         let bt: Vec<_> = rs.iter().filter(|r| r.Kind().is_ok_and(|k| k == RadioKind::Bluetooth)).collect();
         BT.store(if bt.is_empty() { -1 } else { bt.iter().any(|r| on(r)) as i8 }, Relaxed);
-        AIR.store(if rs.is_empty() { -1 } else { rs.iter().all(|r| !on(r)) as i8 }, Relaxed);
+        AIR.store(if rs.is_empty() { -1 } else { winrust_common::radios::airplane().unwrap_or_else(|| rs.iter().all(|r| !on(r))) as i8 }, Relaxed);
         read_hotspot();
         read_media();
         if !VPN_BUSY.load(Relaxed) {
@@ -111,7 +111,7 @@ pub fn has_hotspot() -> bool {
     hotspot_available(has_wifi(), has_bluetooth(), HOT.load(Relaxed))
 }
 
-/// Switches Bluetooth, or airplane mode (everything off; back from it Wi-Fi and Bluetooth come on).
+/// Switches Bluetooth, or airplane mode (without Windows' own switch: everything off; back from it Wi-Fi and Bluetooth come on).
 pub fn set(air: bool, on: bool) {
     if air {
         AIR.store(on as i8, Relaxed); // the tile follows the click at once; refresh() corrects it
@@ -119,6 +119,12 @@ pub fn set(air: bool, on: bool) {
         BT.store(on as i8, Relaxed);
     }
     crate::shared::spawn(move || {
+        if air && winrust_common::radios::set_airplane(on) {
+            BUSY.store(false, Relaxed);
+            refresh();
+            crate::fly::wifi_changed();
+            return;
+        }
         let rs = radios();
         let hit = |r: &&Radio| {
             let kind = r.Kind().ok();
