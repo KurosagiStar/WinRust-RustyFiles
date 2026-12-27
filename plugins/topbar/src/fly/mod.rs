@@ -15,7 +15,7 @@ mod tile_names;
 mod tile_pick;
 pub(crate) mod menus; // the bar's right-click menu; its labels are shown in the settings' Bar menu page too
 mod admin;
-mod uninstall;
+mod uninstall; mod start_tip;
 pub(super) use admin::{Launcher, start_admin_key};
 pub(crate) use admin::diff_user_label;
 mod draw;

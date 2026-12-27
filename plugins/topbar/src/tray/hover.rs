@@ -25,6 +25,11 @@ impl Anchor {
         Self { icon, avoid, vertical }
     }
 
+    /// Over the button `rc` of `window`.
+    pub(crate) unsafe fn over(window: HWND, rc: RECT) -> Option<Self> {
+        screen_bounds(window, rc).map(|r| Self::new(r, r, false, sc(6)))
+    }
+
     pub(crate) fn center(self) -> POINT {
         let r = self.icon;
         POINT { x: r.left + (r.right-r.left)/2, y: r.top + (r.bottom-r.top)/2 }

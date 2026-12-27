@@ -126,6 +126,7 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         }
         WM_DROPFILES => on_files(hw, wp as HDROP),
         WM_TIMER if wp == 2 => next_frame(hw),
+        WM_TIMER if wp == start_tip::TIMER => start_tip::show(hw),
         WM_TIMER if wp == CARET_TIMER_ID => {
             CARET_ON.set(!CARET_ON.get());
             let search = r(0, 0, size(k).0, start_top());
@@ -155,7 +156,10 @@ unsafe fn proc_at(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             }
             InvalidateRect(hw, null(), 0);
         }
-        WM_MOUSELEAVE if k == Kind::Start => start_bar::left(hw),
+        WM_MOUSELEAVE if k == Kind::Start => {
+            start_bar::left(hw);
+            start_tip::left(hw);
+        }
         WM_CAPTURECHANGED => {
             end_group_rename_drag();
             cancel_pin_drag(false);

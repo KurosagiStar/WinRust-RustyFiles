@@ -21,6 +21,7 @@ unsafe fn power_menu_at(hw: HWND, mut at: POINT, open: impl FnOnce(i32)) {
 }
 
 pub(super) unsafe fn on_mouse(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kind, x: i32, y: i32) -> LRESULT {
+    if matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONUP | WM_MOUSEWHEEL) && k == Kind::Start { start_tip::leave(hw); }
     match msg {
         WM_MOUSEMOVE => {
             if ime::drag(hw, x, wp & 1 != 0) || start_bar::drag(hw, y) {

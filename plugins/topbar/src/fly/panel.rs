@@ -51,6 +51,7 @@ pub(super) fn close_with(glass: bool, motion_enabled: bool) {
             ReleaseCapture();
         }
         repaint_bar(); // the search pill drops the typed text
+        start_tip::leave(h);
         kill_ghost();
         if fade {
             GHOST.set((h, now_ms(), FIN.get()));

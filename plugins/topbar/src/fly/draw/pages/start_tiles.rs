@@ -121,7 +121,7 @@ pub(super) unsafe fn band(dc: HDC, part: RECT, whole: RECT) {
 pub(super) unsafe fn draw_start_footer(dc: HDC, w: i32, h: i32, f_glyph: HFONT, f_small: HFONT, f_txt: HFONT, over: Option<Act>) {
     band(dc, r(1, h - START_FOOT, w - 1, h - 1), r(1, h - START_FOOT - 16, w - 1, h - 1));
     let note = NOTE.with_borrow(|n| n.clone());
-    let hint = foot_hint(over, CONFIRM.get(), &note);
+    let hint = foot_hint(CONFIRM.get(), &note);
     let mut room = r(64, h - 52, w - 310, h - 12); // beside the question's two buttons
     for (rc, a) in foot_rects(w, h) {
         let key = rc.top * 4096 + rc.left + 1_000_000;
@@ -201,13 +201,10 @@ pub(super) unsafe fn draw_power_menu(dc: HDC, w: i32, h: i32, f_glyph: HFONT, f_
     }
 }
 
-/// What the foot says in place of the user's name: the question, what the button under the pointer is, or a note.
-fn foot_hint(over: Option<Act>, confirm: i32, note: &str) -> String {
-    match (confirm, over) {
-        (p @ 0..=6, _) => crate::power_question(p as u8).to_string(),
-        (_, Some(Act::Link(i))) => place_label(i as usize).to_string(),
-        (_, Some(Act::Store)) => t!("Магазин модов", "Mod store", ar: "متجر الإضافات", ja: "MOD ストア", pt: "Loja de mods", zh: "模组商店", es: "Tienda de mods", de: "Mod-Store", fr: "Boutique de mods", tr: "Mod mağazası", tw: "模組商店", uk: "Магазин модів").to_string(),
-        (_, Some(Act::PowerMenu)) => t!("Питание", "Power", ar: "الطاقة", ja: "電源", pt: "Energia", zh: "电源", es: "Energía", de: "Ein/Aus", fr: "Marche/Arrêt", tr: "Güç", tw: "電源", uk: "Живлення").to_string(),
+/// What the foot says in place of the user's name: the question, or a note.
+fn foot_hint(confirm: i32, note: &str) -> String {
+    match confirm {
+        p @ 0..=6 => crate::power_question(p as u8).to_string(),
         _ => note.to_string(),
     }
 }
@@ -217,10 +214,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_foot_names_what_is_under_the_pointer_and_asks_first() {
-        let names: std::collections::HashSet<String> = (0..i18n::style::START_LINKS.len()).map(|i| foot_hint(Some(Act::Link(i as u8)), -1, "")).chain([foot_hint(Some(Act::PowerMenu), -1, "")]).collect();
-        assert_eq!(names.len(), i18n::style::START_LINKS.len() + 1);
-        for p in 0..=6i32 { assert_eq!(foot_hint(Some(Act::PowerMenu), p, "note"), crate::power_question(p as u8)); }
-        assert_eq!(foot_hint(None, -1, "note"), "note");
+    fn the_foot_asks_first_and_then_shows_the_note() {
+        for p in 0..=6i32 { assert_eq!(foot_hint(p, "note"), crate::power_question(p as u8)); }
+        assert_eq!(foot_hint(-1, "note"), "note");
     }
 }
