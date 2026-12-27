@@ -23,7 +23,7 @@ unsafe fn power_menu_at(hw: HWND, mut at: POINT, open: impl FnOnce(i32)) {
 pub(super) unsafe fn on_mouse(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kind, x: i32, y: i32) -> LRESULT {
     match msg {
         WM_MOUSEMOVE => {
-            if start_bar::drag(hw, y) {
+            if ime::drag(hw, x, wp & 1 != 0) || start_bar::drag(hw, y) {
                 return 0;
             }
             handle_group_rename_move(hw, wp, x);
@@ -82,10 +82,9 @@ pub(super) unsafe fn on_mouse(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kin
         WM_LBUTTONDOWN => {
             let hit = act_at(k, x, y);
             if k == Kind::Start && hit.is_none() && on_search(x, y) {
-                ime::press(x);
                 if GetFocus().is_null() { SetFocus(hw); }
                 reset_caret_timer(hw);
-                InvalidateRect(hw, null(), 0);
+                ime::press(hw, x, wp & 4 != 0 /* MK_SHIFT */);
                 return 0;
             }
             if k == Kind::Cal && hit.is_none() && quick_time::dismiss() {
@@ -178,7 +177,7 @@ pub(super) unsafe fn on_mouse(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kin
             }
         }
         WM_LBUTTONUP => {
-            if start_bar::release(hw) {
+            if ime::release() || start_bar::release(hw) {
                 return 0;
             }
             end_group_rename_drag();

@@ -3,17 +3,18 @@
 use super::*;
 use windows_sys::Win32::UI::Input::Ime::*;
 
+mod mouse;
+pub(super) use mouse::{drag, press, release, selected_text};
+use mouse::{Press, mouse_select};
+
 thread_local! {
     static PREEDIT: RefCell<String> = const { RefCell::new(String::new()) };
     static CURSOR: Cell<usize> = const { Cell::new(0) }; // UTF-16 units
     static QUERY_CARET: Cell<Option<usize>> = const { Cell::new(None) }; // UTF-8 byte offset, None at the end
     static QUERY_ANCHOR: Cell<Option<usize>> = const { Cell::new(None) }; // fixed end of a Shift selection
-    static PRESSED: Cell<Option<i32>> = const { Cell::new(None) }; // a click in the field: paint, which has its font, finds the letter
+    static PRESSED: Cell<Option<(i32, Press)>> = const { Cell::new(None) }; // a click in the field: paint, which has its font, finds the letter
     static ANCHOR: Cell<Option<(i32, i32, i32)>> = const { Cell::new(None) };
 }
-
-/// A click at client `x` in the search field: the caret goes there with the next paint.
-pub(super) fn press(x: i32) { PRESSED.set(Some(x)); }
 
 pub(super) fn reset() {
     PRESSED.set(None);
@@ -188,6 +189,7 @@ pub(super) unsafe fn message(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Opti
         }
         WM_KILLFOCUS => {
             DestroyCaret();
+            release();
             reset();
             return None;
         }
@@ -241,11 +243,10 @@ pub(super) unsafe fn paint(dc: HDC, query: &str, field: RECT) -> bool {
     };
     let caret = width(cursor);
     let x = field.left.min(field.right - caret - sc(2));
-    if let Some(px) = PRESSED.take().filter(|_| preedit.is_empty() && !query.is_empty()) {
+    if let Some((px, how)) = PRESSED.take().filter(|_| preedit.is_empty() && !query.is_empty()) {
         let at = |i: usize| (x + width(query[..i].encode_utf16().count()) - px).abs();
         let i = query.char_indices().map(|(i, _)| i).chain([query.len()]).min_by_key(|&i| at(i)).unwrap_or(0);
-        clear_selection();
-        set_query_caret(query, i);
+        mouse_select(query, i, how);
         return paint(dc, query, field);
     }
     if len != 0 {
@@ -262,7 +263,8 @@ pub(super) unsafe fn paint(dc: HDC, query: &str, field: RECT) -> bool {
             if clip.left < clip.right {
                 let saved = SaveDC(dc);
                 IntersectClipRect(dc, clip.left, clip.top, clip.right, clip.bottom);
-                winrust_common::dwrite::draw_text_clipped(dc, &full_str, rc, clip, pal().accent, DT_SINGLELINE | DT_NOPREFIX | DT_VCENTER);
+                fill(dc, RECT { top: field.top + sc(6), bottom: field.bottom - sc(6), ..clip }, mix(card(), pal().accent, 0.45), 0);
+                winrust_common::dwrite::draw_text_clipped(dc, &full_str, rc, clip, pal().text, DT_SINGLELINE | DT_NOPREFIX | DT_VCENTER);
                 RestoreDC(dc, saved);
             }
         }

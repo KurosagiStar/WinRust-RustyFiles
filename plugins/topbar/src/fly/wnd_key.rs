@@ -168,7 +168,7 @@ pub(super) unsafe fn on_key(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kind)
         WM_KEYDOWN if k == Kind::Menu && menu_keys::menu_key(wp as u16) => _ = InvalidateRect(hw, null(), 0),
         WM_KEYDOWN if panel_keys::has(k) && panel_keys::key(k, wp as u16) => _ = InvalidateRect(hw, null(), 0),
         WM_CHAR => {
-            let Some(c) = typed_char(wp as u16) else { return 0 };
+            let Some(mut c) = typed_char(wp as u16) else { return 0 };
             if c == 27 {
                 return 0; // handled in WM_KEYDOWN(VK_ESCAPE)
             } else if k == Kind::Cal && !CAL_MINI.get() {
@@ -250,6 +250,11 @@ pub(super) unsafe fn on_key(hw: HWND, msg: u32, wp: WPARAM, lp: LPARAM, k: Kind)
                         }
                     }
                 } else {
+                    if matches!(c, 3 | 24) && let Some(s) = ime::selected_text() {
+                        // Ctrl+C, Ctrl+X: a cut then deletes the selection as Backspace does, once the clipboard has it
+                        if !crate::hist::set_text(hw, &s) || c == 3 { return 0; }
+                        c = 8;
+                    }
                     if ime::query_char(c) {
                         CHOSEN.set(false);
                         query_changed(hw);
