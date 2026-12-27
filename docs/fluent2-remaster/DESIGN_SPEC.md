@@ -68,8 +68,8 @@ Done in `topbar`; the Oxid and Windows 7 Starts keep their own layouts.
 - **Foot** (`foot_rects`): user, up to six places from `START_LINKS` (`topbar-start-places.txt`), the mod store, one power button. Its menu, drawn in the panel, asks before restart, shut down and sign out; a right click has "Restart to…".
 - **Customise:** the pencil beside the first heading opens the bar settings at Start's section: recent, all apps (`topbar-no-start-all.txt`), list or grid, places, power entries. A recent app's menu takes it off the list.
 - `%APPDATA%\topbar-start.txt` keeps its format.
-- "All" has a list or grid switch at its right.
-- Not done: "Show less" beside Pinned; putting the places in another order; recent apps are off until switched on, as before.
+- "All" has a list or grid switch at its right; Pinned, past two rows, "Show less" / "Show more".
+- Not done: putting the places in another order; recent apps are off until switched on, as before.
 
 ## 4. Repo Rules & Verification
 

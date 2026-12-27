@@ -216,7 +216,7 @@ pub(super) fn rects(k: Kind) -> Vec<(RECT, Act)> {
                         StartNode::SectionHeader { .. } | StartNode::LetterHeader { .. } => {}
                     }
                 }
-                nodes_v.extend(view_rect(&layout, w).map(|rc| (rc, Act::StartView)));
+                nodes_v.extend(head_rects(&layout, w).into_iter().map(|(rc, pins)| (rc, Act::StartView(pins))));
                 nodes_v
             };
             v.extend(start_bar::strip().map(|rc| (rc, Act::StartScroll))); // over the rows, under an open card or menu

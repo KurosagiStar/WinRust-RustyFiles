@@ -17,7 +17,7 @@ pub(super) fn top_drop_hit(pin_layout: &crate::start_pins::PinLayout, w: i32, fr
     let sy = SCROLL_Y.get();
     let cw = (w - 2 * GRID_X) / PIN_COLS as i32;
     let pin_top = START_HEADER_H;
-    for idx in 0..pin_layout.items.len() {
+    for idx in 0..super::layout::pins_shown(pin_layout.items.len()) {
         let (c, row) = ((idx % PIN_COLS) as i32, (idx / PIN_COLS) as i32);
         let rc = start_node_rect(GRID_X + c * cw, pin_top + row * PIN_H, GRID_X + (c + 1) * cw, pin_top + (row + 1) * PIN_H, sy);
         if pt_in_rect(rc, pt.0, pt.1) {

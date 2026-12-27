@@ -150,7 +150,7 @@ enum Act {
     PinGroupMember(usize), // member tile inside an open Pinned Group card
     Power(u8),  // 0 lock, 1 sleep, 2 restart, 3 shut down, 4 hibernate
     PowerMenu,   // the power menu: Win7 Start's arrow, the one power button of the plain Start
-    StartView,   // the list or grid switch beside "All"
+    StartView(bool), // the switches beside Start's headings: true more or fewer pins, false list or grid
     StartEdit,   // the pencil at the top of Start's list: its settings
     PowerMenuClose, // Win7 Start: a click beside the open power menu closes it
     PowerGo(u8), // the question that follows a power button: yes

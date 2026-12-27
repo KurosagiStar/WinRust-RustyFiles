@@ -146,8 +146,9 @@ pub(super) unsafe fn run_panel_act(a: Act, rect: RECT, x: i32) {
                 close_pin_group(FH.get(), true);
             }
         }
-        Act::StartView => {
-            crate::set_opt(crate::Opt::StartGrid, (crate::opt(crate::Opt::StartGrid) == 0) as u32);
+        Act::StartView(pins) => {
+            let o = if pins { crate::Opt::PinsFolded } else { crate::Opt::StartGrid };
+            crate::set_opt(o, (crate::opt(o) == 0) as u32);
             clamp_start_scroll(size(Kind::Start).0);
             OVER.set(None);
         }

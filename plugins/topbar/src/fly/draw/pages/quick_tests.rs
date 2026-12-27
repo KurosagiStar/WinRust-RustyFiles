@@ -152,6 +152,8 @@ unsafe fn start(dir: &std::path::Path, name: &str) {
     let exes = ["notepad", "calc", "mstsc", "charmap", "mspaint", "cmd", "taskmgr"];
     let mut items: Vec<StartItem> = exes.iter().map(|e| StartItem::App(path(e))).collect();
     items.push(StartItem::Group { name: "Juegos".into(), apps: exes[..4].iter().map(|e| path(e)).collect() });
+    items.extend(items.clone());
+    items.extend(items[..5].to_vec());
     lock_pins().items = items;
     exes.iter().for_each(|e| ICONS.with_borrow_mut(|m| { let p = crate::wide(&path(e)); let mut ic = null_mut(); windows_sys::Win32::UI::Shell::ExtractIconExW(p.as_ptr(), 0, &mut ic, null_mut(), 1); m.insert(p, ic); }));
     let set = |o: crate::Opt, v: u32| crate::opt_vals()[o as usize].store(v, Relaxed);
@@ -163,6 +165,11 @@ unsafe fn start(dir: &std::path::Path, name: &str) {
     OVER.set(Some(Act::PinItem(3)));
     SCALE.set(1.0);
     shot("start");
+    set(crate::Opt::PinsFolded, 1);
+    assert_eq!((visible_pin_count(true), visible_pin_count(false)), (16, 0));
+    shot("startfold");
+    set(crate::Opt::PinsFolded, 0);
+    assert_eq!(visible_pin_count(true), 21);
     SCALE.set(1.5);
     OVER.set(None);
     POWER_MENU.set(false);

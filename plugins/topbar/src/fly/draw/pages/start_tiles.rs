@@ -169,6 +169,21 @@ pub(super) unsafe fn draw_start_footer(dc: HDC, w: i32, h: i32, f_glyph: HFONT, 
     text(dc, &hint, room, if asks_power() { pal().text } else { pal().dim }, DT_LEFT | DT_END_ELLIPSIS);
 }
 
+/// A switch beside a heading of Start: what it shows now, or what a click does to the pins.
+pub(super) unsafe fn draw_head_switch(dc: HDC, rc: RECT, pins: bool, hot: bool, f_glyph: HFONT, f_txt: HFONT) {
+    let ink = if hot { pal().accent } else { pal().text };
+    let folded = crate::opt(crate::Opt::PinsFolded) != 0;
+    let name = if pins && folded {
+        t!("Показать больше", "Show more", es: "Mostrar más", pt: "Mostrar mais", de: "Mehr anzeigen", fr: "Afficher plus", zh: "显示更多", ja: "表示を増やす")
+    } else if pins {
+        t!("Показать меньше", "Show less", es: "Mostrar menos", pt: "Mostrar menos", de: "Weniger anzeigen", fr: "Afficher moins", zh: "显示更少", ja: "表示を減らす")
+    } else if crate::opt(crate::Opt::StartGrid) != 0 { t!("Вид: сетка", "View: Grid", es: "Visualización: Cuadrícula", pt: "Exibição: Grade", de: "Ansicht: Raster", fr: "Affichage : Grille", zh: "视图：网格", ja: "表示: グリッド") } else { t!("Вид: список", "View: List", es: "Visualización: Lista", pt: "Exibição: Lista", de: "Ansicht: Liste", fr: "Affichage : Liste", zh: "视图：列表", ja: "表示: リスト") };
+    text(dc, name, RECT { right: rc.right - sc(24), ..rc }, ink, DT_RIGHT);
+    SelectObject(dc, f_glyph);
+    text(dc, if pins && !folded { "\u{E70E}" } else { "\u{E70D}" }, RECT { left: rc.right - sc(22), ..rc }, ink, DT_CENTER);
+    SelectObject(dc, f_txt);
+}
+
 /// The power menu, over the list.
 pub(super) unsafe fn draw_power_menu(dc: HDC, w: i32, h: i32, f_glyph: HFONT, f_txt: HFONT, over: Option<Act>) {
     let Some((menu, rows)) = foot_menu(w, h) else { return };

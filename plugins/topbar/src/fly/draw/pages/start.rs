@@ -1,7 +1,7 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 
 use super::*;
-use super::start_tiles::{band, TILE_ICON, TILE_ICON_Y, tile_name, lerp_rect, subtle_hover, accent_argb, draw_stack_on_outline, draw_pin_tile, draw_drag_ghost, draw_power_menu, draw_start_footer};
+use super::start_tiles::{band, draw_head_switch, TILE_ICON, TILE_ICON_Y, tile_name, lerp_rect, subtle_hover, accent_argb, draw_stack_on_outline, draw_pin_tile, draw_drag_ghost, draw_power_menu, draw_start_footer};
 
 #[allow(clippy::too_many_arguments)]
 pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32, f_txt: HFONT, f_small: HFONT, f_glyph: HFONT, f_semi: HFONT, f_title: HFONT, f_label: HFONT) {
@@ -38,6 +38,7 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
     let f = &layout.filtered;
     let pin_items = lock_pins().items.clone();
     let drop_preview = active_drag.and_then(|d| pin_drop_preview(w, d));
+    let switches = head_rects(&layout, w); // takes PINS: before APPS is held
     let apps = lock_apps();
 
     let saved = SaveDC(dc);
@@ -157,14 +158,7 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
         }
     }
 
-    if let Some(rc) = view_rect(&layout, w) {
-        let ink = if hot(Act::StartView) { pal().accent } else { pal().text };
-        let name = if layout.all_grid { t!("Вид: сетка", "View: Grid", es: "Visualización: Cuadrícula", pt: "Exibição: Grade", de: "Ansicht: Raster", fr: "Affichage : Grille", zh: "视图：网格", ja: "表示: グリッド") } else { t!("Вид: список", "View: List", es: "Visualización: Lista", pt: "Exibição: Lista", de: "Ansicht: Liste", fr: "Affichage : Liste", zh: "视图：列表", ja: "表示: リスト") };
-        text(dc, name, RECT { right: rc.right - sc(24), ..rc }, ink, DT_RIGHT);
-        SelectObject(dc, f_glyph);
-        text(dc, "\u{E70D}", RECT { left: rc.right - sc(22), ..rc }, ink, DT_CENTER);
-        SelectObject(dc, f_txt);
-    }
+    for (rc, pins) in switches { draw_head_switch(dc, rc, pins, hot(Act::StartView(pins)), f_glyph, f_txt); }
     if let Some(rc) = edit_rect(w).filter(|_| !layout.nodes.is_empty()) {
         glow(dc, 5_000_000, hot(Act::StartEdit), rc, pal().bg, hov, sc(6));
         SelectObject(dc, f_glyph);

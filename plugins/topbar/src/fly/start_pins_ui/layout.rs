@@ -20,8 +20,14 @@ pub(super) fn all_grid() -> bool {
 
 pub(in crate::fly) fn visible_pin_count(query_empty: bool) -> usize {
     let pin_count = if query_empty { lock_pins().items.len() } else { 0 };
-    crate::start_pins::visible_pin_count(crate::opt(crate::Opt::NoStartPins), query_empty, pin_count)
+    crate::start_pins::visible_pin_count(crate::opt(crate::Opt::NoStartPins), query_empty, pins_shown(pin_count))
 }
+
+/// How many of `n` pins the page shows: two rows while they are folded. Takes the number, as a drag has PINS locked.
+pub(super) fn pins_shown(n: usize) -> usize {
+    if crate::opt(crate::Opt::PinsFolded) != 0 && !crate::start_win7() { n.min(PINS_FOLDED) } else { n }
+}
+const PINS_FOLDED: usize = 2 * PIN_COLS;
 
 /// Apps listed under an expanded Start folder shift right by half an app icon, so the folder reads as their parent.
 fn folder_indent() -> i32 {
@@ -204,13 +210,14 @@ pub(in crate::fly) fn edit_rect(w: i32) -> Option<RECT> {
     (QUERY.with_borrow(|q| q.is_empty()) && rc.top >= sc(list_y())).then_some(rc)
 }
 
-/// The list or grid switch, at the right of the "All" heading.
-pub(in crate::fly) fn view_rect(layout: &StartLayout, w: i32) -> Option<RECT> {
-    if layout.app_count <= layout.recent_count || QUERY.with_borrow(|q| !q.is_empty()) { return None; }
-    layout.nodes.iter().rev().find_map(|n| match n {
-        StartNode::SectionHeader { top, .. } => clip_to_vp(start_node_rect(w - 252, top + 23, w - 58, top + 55, SCROLL_Y.get())),
-        _ => None,
-    })
+/// The switches at the right of the headings: (place, true for more or fewer pins and false for list or grid).
+pub(in crate::fly) fn head_rects(layout: &StartLayout, w: i32) -> Vec<(RECT, bool)> {
+    if QUERY.with_borrow(|q| !q.is_empty()) { return vec![]; }
+    let tops: Vec<i32> = layout.nodes.iter().filter_map(|n| if let StartNode::SectionHeader { top, .. } = n { Some(*top) } else { None }).collect();
+    let at = |top: Option<&i32>, pins| top.and_then(|t| clip_to_vp(start_node_rect(w - 252, t + 23, w - 58, t + 55, SCROLL_Y.get()))).map(|rc| (rc, pins));
+    let fold = layout.pin_count > 0 && lock_pins().items.len() > PINS_FOLDED;
+    let view = layout.app_count > layout.recent_count;
+    at(tops.first().filter(|_| fold), true).into_iter().chain(at(tops.last().filter(|_| view), false)).collect()
 }
 
 pub(super) fn pin_tile_rect(w: i32, idx: usize) -> Option<RECT> {
