@@ -1,7 +1,7 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 
 use super::*;
-use super::start_tiles::{band, draw_head_switch, TILE_ICON, TILE_ICON_Y, tile_name, subtle_hover, accent_argb, draw_stack_on_outline, draw_pin_tile, draw_drag_ghost, draw_power_menu, draw_start_footer};
+use super::start_tiles::{band, draw_head_switch, TILE_ICON, TILE_ICON_Y, tile_name, subtle_hover, popup, accent_argb, draw_stack_on_outline, draw_pin_tile, draw_drag_ghost, draw_power_menu, draw_start_footer};
 
 #[allow(clippy::too_many_arguments)]
 pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32, f_txt: HFONT, f_small: HFONT, f_glyph: HFONT, f_semi: HFONT, f_label: HFONT) {
@@ -101,7 +101,7 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
                     _ => 0.0,
                 };
                 let sel = *idx == SEL.get() && show_sel;
-                let base = if sel { mix(pal().bg, pal().accent, 0.12) } else { pal().bg };
+                let base = if sel { mix(start_bg(), pal().accent, 0.12) } else { start_bg() };
                 if pulse > 0.0 || sel {
                     BUSY.set(BUSY.get() || pulse > 0.0);
                     fill(dc, rc, mix(base, pal().accent, 0.45 * pulse), sc(8));
@@ -121,7 +121,7 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
                     if age < 1.0 && !j.0.is_empty() && app.path == wide(&j.0) { (1.0 - age) * (1.0 - age) } else { 0.0 }
                 });
                 let sel = (layout.pin_count + *idx) == SEL.get() && show_sel;
-                let base = if sel { mix(pal().bg, pal().accent, 0.12) } else { pal().bg };
+                let base = if sel { mix(start_bg(), pal().accent, 0.12) } else { start_bg() };
                 if pulse > 0.0 || sel {
                     BUSY.set(BUSY.get() || pulse > 0.0);
                     fill(dc, rc, mix(base, pal().accent, 0.45 * pulse), sc(8));
@@ -169,7 +169,7 @@ pub(in crate::fly::draw) unsafe fn paint_start(dc: HDC, _k: Kind, w: i32, h: i32
 
     for (rc, pins) in switches { draw_head_switch(dc, rc, pins, hot(Act::StartView(pins)), f_glyph, f_txt); }
     if let Some(rc) = edit_rect(w).filter(|_| !layout.nodes.is_empty()) {
-        glow(dc, 5_000_000, hot(Act::StartEdit), rc, pal().bg, hov, sc(6));
+        glow(dc, 5_000_000, hot(Act::StartEdit), rc, start_bg(), hov, sc(6));
         SelectObject(dc, f_glyph);
         text(dc, "\u{E70F}", rc, if hot(Act::StartEdit) { pal().text } else { pal().dim }, DT_CENTER);
         SelectObject(dc, f_txt);
@@ -203,8 +203,7 @@ pub(in crate::fly::draw) unsafe fn paint_open_group(dc: HDC, w: i32, h: i32, app
     let now = std::time::Instant::now();
     winrust_common::dwrite::flush_text_frame(); // the card covers the labels under it
     let target = group_card_rect(w, h);
-    surface(dc, target, mix(card, pal().text, 0.03), sc(8));
-    let card = mix(card, pal().text, 0.03);
+    popup(dc, target, card);
     let f_title = group_title_font();
     let saved = SaveDC(dc);
     let clip = inset(target, sc(2));

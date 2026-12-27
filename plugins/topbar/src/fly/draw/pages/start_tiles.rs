@@ -27,7 +27,7 @@ pub(super) unsafe fn tile_name(dc: HDC, rc: RECT, name: &str) {
 }
 
 pub(super) fn subtle_hover() -> u32 {
-    if style().light() { mix(pal().bg, pal().dim, 0.09) } else { mix(pal().bg, pal().text, 0.06) }
+    if style().light() { mix(start_bg(), pal().dim, 0.09) } else { mix(start_bg(), pal().text, 0.06) }
 }
 
 pub(super) fn accent_argb(alpha: u32) -> u32 {
@@ -103,7 +103,7 @@ pub(super) unsafe fn draw_drag_ghost(dc: HDC, d: PinDrag, pin_items: &[crate::st
 }
 
 /// Windows 11's darker strips behind the search field and the foot.
-fn band_bg() -> u32 { mix(pal().bg, 0, if style().light() { 0.03 } else { 0.2 }) }
+fn band_bg() -> u32 { mix(start_bg(), 0, if style().light() { 0.03 } else { 0.22 }) }
 
 /// One of them: `whole` reaches past `part`, so that only the panel's own corners are round.
 pub(super) unsafe fn band(dc: HDC, part: RECT, whole: RECT) {
@@ -175,6 +175,13 @@ pub(super) unsafe fn draw_head_switch(dc: HDC, rc: RECT, pins: bool, hot: bool, 
     SelectObject(dc, f_txt);
 }
 
+/// A card over Start: in the dark its edge is darker than what is around it, not lighter.
+pub(super) unsafe fn popup(dc: HDC, rc: RECT, card: u32) {
+    if style().light() { return surface(dc, rc, card, sc(8)); }
+    fill(dc, rc, band_bg(), sc(16));
+    fill(dc, inset(rc, 1), card, sc(14));
+}
+
 /// The picture of who is signed in, or a figure.
 unsafe fn draw_user(dc: HDC, x: i32, y: i32, d: i32, back: u32, f_glyph: HFONT) {
     if crate::mac::draw_avatar(dc, x as f32, y as f32, d as f32) { return; }
@@ -189,7 +196,7 @@ pub(super) unsafe fn draw_power_menu(dc: HDC, w: i32, h: i32, f_glyph: HFONT, f_
     let Some((menu, rows)) = foot_menu(w, h) else { return };
     let card = card();
     winrust_common::dwrite::flush_text_frame(); // the card covers the names under it
-    surface(dc, menu, card, sc(8));
+    popup(dc, menu, card);
     if USER_CARD.get() {
         draw_user(dc, menu.left + sc(16), menu.top + sc(52), sc(56), card, f_glyph);
         let name = RECT { left: menu.left + sc(92), top: menu.top + sc(50), right: menu.right - sc(8), bottom: menu.top + sc(74) };

@@ -109,6 +109,11 @@ pub(in crate::fly) fn foot_menu(w: i32, h: i32) -> Option<(RECT, Vec<(RECT, Act)
     Some((r(w - 208, top - 4, w - 12, end), rows))
 }
 
+/// What the plain Start stands on: in the dark a shade over the other panels, as Windows 11's.
+pub(in crate::fly) fn start_bg() -> u32 {
+    if crate::start_mac() || crate::start_win7() || style().light() { pal().bg } else { mix(pal().bg, pal().text, 0.02) }
+}
+
 /// The on-screen keyboard's button, inside the search field at its right end.
 pub(in crate::fly) fn search_kb_rect(w: i32) -> RECT { if crate::mac() { r(w - 58, 24, w - 26, 52) } else { r(w - 70, 18, w - 38, 46) } }
 

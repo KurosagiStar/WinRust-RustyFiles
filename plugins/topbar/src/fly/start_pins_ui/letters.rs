@@ -40,7 +40,7 @@ pub(in crate::fly) fn letter_rects(layout: &StartLayout, w: i32) -> Vec<(RECT, A
 }
 
 pub(in crate::fly) unsafe fn paint_letters(dc: HDC, layout: &StartLayout, w: i32, f_semi: HFONT, f_txt: HFONT, over: Option<Act>) {
-    let lit = |rc, a| if over == Some(a) { fill(dc, rc, mix(pal().bg, pal().text, 0.08), sc(4)); };
+    let lit = |rc, a| if over == Some(a) { fill(dc, rc, mix(start_bg(), pal().text, 0.08), sc(4)); };
     SelectObject(dc, f_semi);
     text(dc, all_heading(), r(64, list_y() + 23, w - 252, list_y() + 55), pal().text, DT_LEFT);
     SelectObject(dc, f_txt);
@@ -51,7 +51,7 @@ pub(in crate::fly) unsafe fn paint_letters(dc: HDC, layout: &StartLayout, w: i32
     SelectObject(dc, big);
     for (rc, c, on) in cells(layout, w) {
         lit(rc, Act::Letter(c));
-        text(dc, c.encode_utf8(&mut [0; 4]), rc, if on { pal().text } else { mix(pal().bg, pal().dim, 0.45) }, DT_CENTER);
+        text(dc, c.encode_utf8(&mut [0; 4]), rc, if on { pal().text } else { mix(start_bg(), pal().dim, 0.45) }, DT_CENTER);
     }
     SelectObject(dc, f_txt);
     DeleteObject(big);
