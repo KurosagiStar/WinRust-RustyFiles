@@ -55,11 +55,11 @@ pub(super) unsafe fn paint(hwnd: HWND) {
 
     // this bar's own fades take the place of the main bar's while it is drawn
     let main = (HV.replace(FADES.with_borrow_mut(|f| f.remove(&(hwnd as isize))).unwrap_or_default()), crate::BUSY.replace(false));
-    if vert() {
+    fly::painting(hwnd, || if vert() {
         vertical::paint_vert(hwnd, dc, cr, [f_txt, f_small, f_glyph, f_bold]);
     } else {
         paint_horiz(hwnd, dc, cr, [f_txt, f_small, f_glyph, f_bold]);
-    }
+    });
     FADES.with_borrow_mut(|f| f.insert(hwnd as isize, HV.replace(main.0)));
     if crate::BUSY.replace(main.1) { winrust_common::frames::next(hwnd, super::dock::FRAME_TIMER); }
 
@@ -162,7 +162,7 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
 
     if side.clock {
         let cb = RECT { left: cr.right - side.clock_w, top, right: cr.right - sc(6), bottom: bot };
-        if hot == CLOCK {
+        if hot == CLOCK || fly::lit(fly::Kind::Cal) && !fly::month_only() {
             fill(dc, cb, tray::hover::color(), sc(8));
         }
         let (cb, bell) = crate::status::bell::split(cb);

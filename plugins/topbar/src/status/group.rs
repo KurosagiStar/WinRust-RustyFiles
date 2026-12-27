@@ -72,7 +72,7 @@ pub(crate) fn vol_tip() -> String {
 
 /// How lit and how pressed the main bar's button is.
 pub(crate) unsafe fn state(hot: i32) -> (f32, f32) {
-    (hv(SYS_GRP, has(hot) || fly::is_open(fly::Kind::Quick)), slots().iter().map(|s| press_t(s.0)).fold(0.0, f32::max))
+    (hv(SYS_GRP, has(hot) || fly::lit(fly::Kind::Quick)), slots().iter().map(|s| press_t(s.0)).fold(0.0, f32::max))
 }
 
 /// Draws the button in `grp`. `at(start, length)` is the cell of a slot along the bar, in px from the first icon.

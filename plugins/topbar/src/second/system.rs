@@ -39,7 +39,7 @@ pub(super) unsafe fn paint(dc: HDC, side: &Side, len: i32, hot: i32, fonts: [HFO
     if side.sys_w == 0 { return; }
     let [_, f_small, f_glyph, _] = fonts;
     let (x, w) = span(side, len, VOL_I);
-    let lit = if group::has(hot) { 1.0 } else { 0.0 };
+    let lit = if group::has(hot) || fly::lit(fly::Kind::Quick) { 1.0 } else { 0.0 };
     group::paint(dc, (lit, 0.0), f_glyph, at(x, w), &crate::devbat::list(), |d, l| at(x + d, l));
     SelectObject(dc, f_small);
     if lang_w() > 0 {

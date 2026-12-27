@@ -205,7 +205,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     // time (semibold) over the date (dimmed); the cell is as wide as the wider line, so both get the same air
     if l.clock.1 > l.clock.0 {
         let cb = cell(l.clock.0, l.clock.1 - l.clock.0);
-        glow(dc, CLOCK, hot == CLOCK || fly::is_open(fly::Kind::Cal) && !fly::month_only(), cb, pal().bg, pal().hover, sc(8));
+        glow(dc, CLOCK, hot == CLOCK || fly::lit(fly::Kind::Cal) && !fly::month_only(), cb, pal().bg, pal().hover, sc(8));
         let (cb, bell) = crate::status::bell::split(cb);
         crate::status::bell::paint(dc, bell, f_glyph, f_small);
         paint_clock(dc, cb, f_bold, f_small);

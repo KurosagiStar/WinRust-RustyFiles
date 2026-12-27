@@ -87,7 +87,10 @@ pub(super) fn win7_max_scroll() -> i32 {
 
 pub(crate) fn move_to_bar(k: Kind, bar: HWND, top: bool) {
     if is_open(k) {
-        unsafe { at_bar(bar, |b| place_at_bar(k, bar, b, top)) };
+        unsafe {
+            at_bar(bar, |b| place_at_bar(k, bar, b, top));
+            super::panel::repaint_bar(); // the button it lights is this bar's
+        }
     }
 }
 

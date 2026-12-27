@@ -35,7 +35,7 @@ mod menu_keys;
 mod open;
 mod panel;
 mod panel_keys;
-mod pos;
+mod pos; mod lit; pub(crate) use lit::{lit, painting};
 mod start_bar;
 mod state;
 mod sync;

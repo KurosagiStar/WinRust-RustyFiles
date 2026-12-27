@@ -240,7 +240,7 @@ pub(super) unsafe fn paint_vert(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]
 
     if side.clock {
         let cb = crate::paint::side_clock_rect(cr.right, cr.bottom - side.clock_w, cr.bottom - sc(6), titles, sc(crate::paint::NARROW_PAD_X), sc(6));
-        if hot == CLOCK {
+        if hot == CLOCK || fly::lit(fly::Kind::Cal) && !fly::month_only() {
             fill(dc, cb, tray::hover::color(), sc(8));
         }
         let (cb, bell) = crate::status::bell::split(cb);

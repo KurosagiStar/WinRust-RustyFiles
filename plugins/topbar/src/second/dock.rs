@@ -228,7 +228,7 @@ pub(super) unsafe fn paint(hwnd: HWND) {
         let state = STATES.with_borrow_mut(|s| s.remove(&(hwnd as isize))).unwrap_or_default();
         let key = if hot >= 0 { list.iter().position(|&i| i as i32 == hot).map_or(NONE, |k| k as i32) } else { hot };
         let main = (crate::HOT.replace(key), HV.replace(state.hv), PRESS.replace(state.press), crate::BUSY.replace(false));
-        glass_bar(hwnd, |dc, cr, fonts| mac::paint(dc, cr, fonts));
+        glass_bar(hwnd, |dc, cr, fonts| fly::painting(hwnd, || mac::paint(dc, cr, fonts)));
         let mut c: RECT = zeroed();
         GetClientRect(hwnd, &mut c);
         let room = bars().iter().find(|b| b.0 == hwnd).map_or(0, |b| b.1[2] - b.1[0]);

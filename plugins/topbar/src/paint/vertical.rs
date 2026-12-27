@@ -102,7 +102,7 @@ pub(super) unsafe fn paint_vert(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
 
     if l.clock.1 <= l.clock.0 { return; }
     let cb = side_clock_rect(cr.right, l.clock.0, l.clock.1, titles, sc(NARROW_PAD_X), sc(6));
-    glow(dc, CLOCK, hot == CLOCK || fly::is_open(fly::Kind::Cal) && !fly::month_only(), cb, pal().bg, pal().hover, sc(8));
+    glow(dc, CLOCK, hot == CLOCK || fly::lit(fly::Kind::Cal) && !fly::month_only(), cb, pal().bg, pal().hover, sc(8));
     let (cb, bell) = crate::status::bell::split(cb);
     crate::status::bell::paint(dc, bell, f_glyph, f_small);
     paint_vert_clock(dc, cb, f_bold, f_small);
